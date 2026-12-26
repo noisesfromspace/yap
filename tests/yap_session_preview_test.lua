@@ -305,11 +305,16 @@ end
 yap.sessions("all")
 vim.ui.select = orig_select
 local all_parent, all_child, other_row, fork_row
+local project_column
 for _, item in ipairs(captured.items) do
   local row = captured.opts.format_item(item)
   local project = paths.project_cwd(item.path)
   assert(vim.endswith(row, "  " .. project), "project suffix missing: " .. row)
-  local label = row:sub(1, #row - #project - 2)
+  local prefix = row:sub(1, #row - #project)
+  local column = vim.fn.strdisplaywidth(prefix)
+  project_column = project_column or column
+  assert(column == project_column, "project directories are not aligned: " .. row)
+  local label = vim.trim(prefix)
   assert(label:match(" ago%)$"), "all-project row age missing: " .. row)
   if item.path == fork_path then
     fork_row = row

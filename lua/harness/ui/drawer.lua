@@ -1,6 +1,6 @@
 -- The ONE fixed-height bottom-drawer pattern shared by every Yap panel —
 -- the live tool tail (live()), the guard board (guard()) and the scratch
--- queue (<leader>j). A single persistent buffer per panel, never duplicated,
+-- queue (<leader>s). A single persistent buffer per panel, never duplicated,
 -- always a bottom split under the panel's own anchor window, closed back to
 -- the window it was toggled from.
 
@@ -32,8 +32,8 @@ function M.style(win, opts)
   vim.api.nvim_set_option_value("winfixheight", true, { win = win, scope = "local" })
   -- Panels are plain windows, never 'winfixbuf'-pinned: :e and file pickers
   -- must be able to reuse them like any other window. Their buffers survive
-  -- (bufhidden = hide) and reopen via their toggle (<leader>g / <leader>t /
-  -- <leader>j), so clobbering a panel view never loses data.
+  -- (bufhidden = hide) and reopen via their toggle (<leader>b / <leader>t /
+  -- <leader>s), so clobbering a panel view never loses data.
   -- The session winbar is for sessions; the guard sets its own.
   vim.api.nvim_set_option_value("winbar", "", { win = win, scope = "local" })
   if not opts.editable then

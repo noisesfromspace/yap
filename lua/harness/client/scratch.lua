@@ -399,7 +399,7 @@ function M.scratch_foldexpr(lnum)
   return "0"
 end
 
---- Toggle the session's file-backed scratch buffer (<leader>j), opened below the
+--- Toggle the session's file-backed scratch buffer (<leader>s), opened below the
 --- session window. The sidecar is ordinary Markdown: :write saves drafts,
 --- while consumed sections are written immediately.
 local SCRATCH_HEIGHT = 12
@@ -499,6 +499,11 @@ function M.scratch_toggle(buf, anchor)
       })
     end
     local cfg = harness().config
+    if cfg.keymaps.help ~= "" then
+      vim.keymap.set("n", cfg.keymaps.help, function()
+        vim.cmd.help("yap-scratch")
+      end, { buf = scratch, silent = true, desc = "yap: help" })
+    end
     if cfg.keymaps.scratch ~= "" then
       vim.keymap.set("n", cfg.keymaps.scratch, function()
         M.scratch_toggle(vim.b[scratch].yap_owner)

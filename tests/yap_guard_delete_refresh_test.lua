@@ -13,10 +13,27 @@ fm.update(owner, { description = "surviving-session" })
 guard.toggle(owner)
 local board = guard.buf(owner)
 local board_win = vim.api.nvim_get_current_win()
-local function circle()
-  return th.lines(board):find("●", 1, true) ~= nil
+local function visible()
+  for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
+    if line:find("delete-visibility", 1, true) then
+      local marks = vim.api.nvim_buf_get_extmarks(
+        board,
+        vim.api.nvim_create_namespace("yap.guard.hl"),
+        { i - 1, 0 },
+        { i - 1, -1 },
+        { details = true }
+      )
+      for _, mark in ipairs(marks) do
+        if mark[4].hl_group == "YapGuardVisible" then
+          return true
+        end
+      end
+      return false
+    end
+  end
+  return false
 end
-assert(circle(), "visible transcript missing circle")
+assert(visible(), "visible transcript missing underline")
 local cursor = vim.api.nvim_win_get_cursor(board_win)
 vim.api.nvim_set_current_win(editing)
 vim.bo[root].modified = false
@@ -24,7 +41,7 @@ vim.cmd("bdelete " .. root)
 local after_delete = vim.api.nvim_get_current_win()
 local refreshed = false
 vim.schedule(function()
-  refreshed = not circle()
+  refreshed = not visible()
 end)
 assert(
   vim.wait(1000, function()

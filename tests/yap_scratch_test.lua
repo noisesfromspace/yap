@@ -5,7 +5,7 @@ local notes_file = require("harness.path").notes_path(buf)
 assert(vim.fn.filereadable(notes_file) == 1, "new session did not create notes.md")
 local chat_win = vim.api.nvim_get_current_win()
 
--- <leader>j is bound in the session buffer
+-- <leader>s is bound in the session buffer
 yap.scratch_toggle()
 local scratch_win = vim.api.nvim_get_current_win()
 assert(scratch_win ~= chat_win, "scratch did not open a new window")
@@ -109,7 +109,7 @@ assert(vim.api.nvim_buf_get_lines(scratch, -2, -1, false)[1] == "unsaved draft",
 assert(vim.bo[scratch].modified, "toggle cleared modified state")
 vim.api.nvim_buf_set_lines(scratch, -2, -1, false, {})
 vim.cmd("write")
-assert(vim.fn.maparg("<leader>j", "n", false, true).buffer == 1, "scratch has no <leader>j map")
+assert(vim.fn.maparg("<leader>s", "n", false, true).buffer == 1, "scratch has no <leader>s map")
 
 -- A recreated scratch reloads the saved file rather than starting fresh.
 yap.scratch_toggle()

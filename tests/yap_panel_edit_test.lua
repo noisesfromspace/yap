@@ -9,7 +9,7 @@ vim.fn.writefile({ "hello" }, file)
 local target = vim.fn.bufadd(vim.fn.fnamemodify(file, ":."))
 
 -- Guard board: :e reuses the panel window, the board buffer survives and
--- <leader>g reopens it. The picker's nvim_win_set_buf open works too.
+-- <leader>b reopens it. The picker's nvim_win_set_buf open works too.
 guard.toggle()
 local board = vim.api.nvim_get_current_buf()
 assert(vim.wo.winfixbuf == false, "guard board should not be winfixbuf-pinned")

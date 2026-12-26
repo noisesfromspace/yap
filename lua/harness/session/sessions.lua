@@ -130,6 +130,11 @@ function M.live(buf, anchor)
       guard.toggle()
     end, { buf = t.bufnr, silent = true, desc = "yap: board" })
   end
+  if harness().config.keymaps.help ~= "" then
+    vim.keymap.set("n", harness().config.keymaps.help, function()
+      vim.cmd.help("yap-live")
+    end, { buf = t.bufnr, silent = true, desc = "yap: help" })
+  end
   vim.keymap.set("n", "Y", function()
     audit.copy_command(owner, vim.api.nvim_win_get_cursor(0)[1])
   end, { buf = t.bufnr, silent = true, desc = "yap: copy bash command" })

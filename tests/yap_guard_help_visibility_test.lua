@@ -75,7 +75,7 @@ assert(vim.bo.buftype == "help", "? did not open Vim help")
 assert(#floats() == 0, "? opened an overlay")
 assert(vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == board, "help replaced Guard")
 local help_buf = vim.api.nvim_get_current_buf()
-assert(vim.api.nvim_get_current_line():find("yap%-guard%-shortcuts"), "help opened at wrong tag")
+assert(vim.api.nvim_get_current_line():find("yap%-board%-shortcuts"), "help opened at wrong tag")
 state.steer[child] = "next instruction"
 guard.touch()
 assert(vim.api.nvim_get_current_win() == help_win, "refresh stole focus from docs")

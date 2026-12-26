@@ -31,7 +31,8 @@ give the session a permanent title instead of its generated description.
 - Use `:YapEval` to discuss a selection from any buffer, or `:YapEval!` to
   replace it with the model's output.
 
-Open saved sessions with `+` for the current project or `g+` for all projects.
+Open saved sessions with `<leader>y` for the current project or `<leader>Y` for
+all projects.
 The picker shows live status and groups subagents under their open parent.
 The agent can search past sessions when earlier work or decisions matter.
 See `:help yap-history` for retrieval controls.
@@ -40,7 +41,7 @@ See `:help yap-history` for retrieval controls.
 
 Replies stream into the conversation. You can stop a turn with `<C-c>`,
 inspect running tool output with `<leader>t`, or open the scratch buffer
-with `<leader>j` to prepare what comes next:
+with `<leader>s` to prepare what comes next:
 
 - **Steer:** submit a `# @steer` message to redirect the current turn at its
   next model boundary.
@@ -147,18 +148,21 @@ and MCP setup.
 | ----------- | --------------------------------------------------- |
 | `<C-s>`     | Send the conversation or submit a scratch message.   |
 | `<C-c>`     | Stop the current turn.                              |
-| `<leader>j` | Open the scratch buffer to steer or queue.           |
+| `<leader>s` | Open the scratch buffer to steer or queue.           |
+| `<leader>p` | Pick a message in this conversation.                |
 | `<leader>m` | Change this session's model.                        |
 | `<leader>t` | Open the live tool tail.                            |
-| `<leader>g` | Open or close Yap Board.                            |
-| `+` / `g+`  | Pick a saved session in this project / all projects. |
+| `<leader>b` | Open or close Yap Board.                            |
+| `<leader>y` / `<leader>Y` | Pick a saved session in this project / all projects. |
 | `<C-Enter>` | Pick a template.                                    |
 
 In scratch, `<C-Enter>` inserts template text at the cursor without sending.
-All shortcuts are configurable through `setup({ keymaps = ... })`.
+Transcript shortcuts are configurable through `setup({ keymaps = ... })`,
+except session cycling. Board actions use fixed keys.
+`g?` opens regular Vim help in every Yap panel; Board also accepts `?`.
 See `:help yap-keymaps` for the full set.
 
-Yap Board (`<leader>g`) shows sessions, subagents, activity and approvals.
+Yap Board (`<leader>b`) shows sessions, subagents, activity and approvals.
 Underlined descriptions mark transcripts visible in the current tab.
 Status icons keep showing session state. Enter reuses the last editing window. See `:help yap-board` for navigation and approvals. Guard still
 names the safety mechanism; the `guard()` API and `keymaps.guard` setting

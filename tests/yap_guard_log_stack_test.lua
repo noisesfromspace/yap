@@ -26,7 +26,7 @@ assert(vim.fn.bufname(board):match("^Yap Board"), "guard board did not open")
 local board_win = vim.api.nvim_get_current_win()
 assert(row(board_win) > row(chat_win), "board is not below the session")
 assert(vim.fn.maparg("<leader>t", "n", false, true).buffer == 1, "board has no <leader>t map")
-assert(vim.fn.maparg("<leader>g", "n", false, true).buffer == 1, "board has no <leader>g map")
+assert(vim.fn.maparg("<leader>b", "n", false, true).buffer == 1, "board has no <leader>b map")
 -- The board takes half the session window, leaving the session the other half
 -- (minus the separator).
 assert(
@@ -64,17 +64,17 @@ vim.api.nvim_set_current_win(chat_win)
 yap.live()
 local log_win2 = vim.api.nvim_get_current_win()
 assert(buf_name(log_win2):match("^Yap Tail: "), "log did not reopen")
-assert(vim.fn.maparg("<leader>g", "n", false, true).buffer == 1, "log has no <leader>g map")
+assert(vim.fn.maparg("<leader>b", "n", false, true).buffer == 1, "log has no <leader>b map")
 
-vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(leader .. "g", true, false, true), "mtx", false)
+vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(leader .. "b", true, false, true), "mtx", false)
 local board_win2 = vim.api.nvim_get_current_win()
-assert(buf_name(board_win2):match("^Yap Board"), "log <leader>g did not open the board")
+assert(buf_name(board_win2):match("^Yap Board"), "log <leader>b did not open the board")
 assert(row(chat_win) < row(board_win2), "board is not below the session")
 assert(row(board_win2) < row(log_win2), "board is not above the log")
 
--- The scratch scratch also binds <leader>g back to the board.
+-- The scratch scratch also binds <leader>b back to the board.
 vim.api.nvim_set_current_win(chat_win)
 yap.scratch_toggle()
-assert(vim.fn.maparg("<leader>g", "n", false, true).buffer == 1, "scratch has no <leader>g map")
+assert(vim.fn.maparg("<leader>b", "n", false, true).buffer == 1, "scratch has no <leader>b map")
 
 print("OK guard log stack")

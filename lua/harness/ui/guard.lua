@@ -872,8 +872,13 @@ local function install_keymaps(owner, board)
     end, { buf = buf, silent = true, desc = "yap: board" })
   end
 
+  if cfg.keymaps.help ~= "" then
+    vim.keymap.set("n", cfg.keymaps.help, function()
+      vim.cmd.help("yap-board-shortcuts")
+    end, { buf = buf, silent = true, desc = "yap: help" })
+  end
   vim.keymap.set("n", "?", function()
-    vim.cmd.help("yap-guard-shortcuts")
+    vim.cmd.help("yap-board-shortcuts")
   end, { buf = buf, silent = true, desc = "yap: board documentation" })
 
   local function toggle_fold()

@@ -199,9 +199,9 @@ regression("help documentation", function()
   vim.opt.runtimepath:prepend(help_root)
   key("?")
   assert(vim.bo.buftype == "help", "? did not open documentation")
-  assert(vim.api.nvim_get_current_line():find("yap%-guard%-shortcuts"), "wrong help section")
+  assert(vim.api.nvim_get_current_line():find("yap%-board%-shortcuts"), "wrong help section")
   local help = th.lines(vim.api.nvim_get_current_buf())
-  for _, shortcut in ipairs({ "<CR>", "<Tab> / za", "r / d", "Ctrl-W v", "Ctrl-W s", "<leader>j" }) do
+  for _, shortcut in ipairs({ "<CR>", "<Tab> / za", "r / d", "Ctrl-W v", "Ctrl-W s", "<leader>s" }) do
     assert(help:find(shortcut, 1, true), "docs missing " .. shortcut)
   end
   assert(vim.api.nvim_win_get_buf(win) == board, "help replaced Guard")

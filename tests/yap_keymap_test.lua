@@ -26,6 +26,13 @@ local function get_global_lhs(desc)
   end
   return nil
 end
-assert(get_global_lhs("yap: sessions") == "+", "sessions keymap not installed globally")
-assert(get_global_lhs("yap: sessions (all projects)") == "g+", "sessions_all keymap not installed globally")
+assert(get_global_lhs("yap: sessions") == ",y", "sessions keymap not installed globally")
+assert(get_global_lhs("yap: sessions (all projects)") == ",Y", "sessions_all keymap not installed globally")
+assert(get_lhs("n", "yap: toggle scratch") == ",s", "scratch default is not <leader>s")
+assert(get_lhs("n", "yap: messages (newest first)") == ",p", "message picker default is not <leader>p")
+assert(get_global_lhs("yap: Board") == ",b", "Board default is not <leader>b")
+assert(vim.fn.maparg(",j", "n") == "", "old scratch default still bound")
+assert(vim.fn.maparg(",g", "n") == "", "old Board default still bound")
+assert(vim.fn.maparg("+", "n") == "", "native + motion should not be mapped")
+assert(vim.fn.maparg("g+", "n") == "", "old all-projects default still bound")
 print("OK keymap")

@@ -700,24 +700,30 @@ function M.pick(opts, on_choice)
     projects[paths.project_cwd(item.path)] = true
   end
   local multiple_projects = scope == "all" and vim.tbl_count(projects) > 1
+  local labels, width = {}, 0
+  for _, item in ipairs(items) do
+    local project = paths.project_cwd(item.path)
+    local label = item.text
+    if scope == "all" and vim.startswith(label, project .. "  ") then
+      label = label:sub(#project + 3)
+    end
+    if item.icon then
+      label = item.icon .. " " .. label
+    end
+    local age = rel_age(item.activity)
+    if age ~= "" then
+      label = label .. "  (" .. age .. ")"
+    end
+    labels[item] = label
+    width = math.max(width, vim.fn.strdisplaywidth(label))
+  end
   vim.ui.select(items, {
     prompt = "Pick yap session (" .. scope_label .. ")",
     kind = "yap_session",
     format_item = function(item)
-      local project = paths.project_cwd(item.path)
-      local label = item.text
-      if scope == "all" and vim.startswith(label, project .. "  ") then
-        label = label:sub(#project + 3)
-      end
-      if item.icon then
-        label = item.icon .. " " .. label
-      end
-      local age = rel_age(item.activity)
-      if age ~= "" then
-        label = label .. "  (" .. age .. ")"
-      end
+      local label = labels[item]
       if multiple_projects then
-        label = label .. "  " .. project
+        label = label .. string.rep(" ", width - vim.fn.strdisplaywidth(label) + 2) .. paths.project_cwd(item.path)
       end
       return label
     end,

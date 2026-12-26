@@ -35,7 +35,8 @@ escapes `\<style>` / `\<script>` open tags, so character-based markdown renderer
 the literal text and the line-start-anchored parser never matches. Assistant prose outside
 fences neutralizes every parser-recognized multiline yap-comment opener, including legacy
 noncanonical spacing and prefixes. Go's writer and parser share that matcher; shared
-fixtures keep Lua's reader consistent.
+fixtures keep Lua's reader consistent. Marker syntax inside a code fence is literal
+message text; only the structural parser classifies removable marker lines.
 
 #### R-session-events — Record meaningful boundaries without changing the request
 
@@ -70,9 +71,9 @@ session markdown — one per runtime, never two in the same language.
 
 The Lua parser does the fence-, comment- and marker-aware forward pass (incrementally
 for a streaming append), and every *editor* consumer derives from that one result:
-`tool_regions()` for `:YapClear`, `headings` for `:YapCompact`'s history delete, message
-navigation and `trailing_role`, `role_body()` for picker labels, `open_tail()` for the
-end-of-turn repair.
+`tool_regions()` for `:YapClear`, `headings` for `:YapCompact`'s history delete, running
+fork boundaries, message navigation and `trailing_role`, `role_body()` for picker labels,
+`open_tail()` for the end-of-turn repair.
 
 The *send* conversion — marker stripping, tool flattening, adjacent-role merging and
 empty-drop (R-markers-not-sent, R-role-alternation) — belongs to Go's
@@ -118,7 +119,10 @@ No built-in context providers run on send. Plugins may register a request-only p
 through `harness.model.context`; its output is evaluated at send time and appended to
 the most recent user message, never stored in the buffer. A changing tail can break
 cross-turn prefix reuse because it is absent from the stored transcript
-(R-prompt-cache). The `# About Yap` boilerplate is the first system message of every
+(R-prompt-cache). Context-bearing sends invalidate and bypass cross-turn native replay:
+request-only tails must not survive into later sends. This conservatively costs a cold
+prefix rather than replaying invisible, stale context. The `# About Yap` boilerplate is
+the first system message of every
 turn, independent of `agents_file` and never written into the session file. Its session-files
 section reports runtime paths and storage semantics; scratch workflow and deliverable
 conventions belong in the configured `agents_file`, not the built-in prompt.
@@ -203,6 +207,9 @@ visible part takes effect on the next send (R-buffer-only-state).
 `# @steer`, and a subagent's first turn all reach it. The cost guard
 (`lua/harness/client/costguard.lua`) is called from there, so a turn that would cost
 at least `config.price_guard.max_usd` spends nothing until a human agrees.
+Approval resumes the originating send operation after any scratch rollback, rather than
+sending the old conversation. A stopped, superseded or edited scratch dispatch cannot
+resume from a stale confirmation; a successful dispatch consumes its task exactly once.
 
 Two consequences that are easy to break by accident:
 
@@ -253,14 +260,17 @@ Why: readable diffs, stable folds, gptel-like staticness.
 The file is created at buffer creation, so a fresh session is file-backed before the
 first reply. Saves follow every turn exit, including errors and a cancelled stop(), and
 go through `:write!` (not `writefile()`): the buffer owns the file, so `:w`, mtime
-bookkeeping and E13 behave normally.
+bookkeeping and E13 behave normally. Renames refuse an existing destination and restore
+the original buffer identity without deleting either file. A new transcript is written
+before the old path is removed; an already-written `:saveas` copy is still a collision.
 
 The first stop finishes the current model response and its tool calls without cancelling
 them, then stops before another model step; the serve backend survives. A second stop
 while that work runs terminates the backend and its tracked tool processes, finishing
 the turn as cancelled and starting a new backend on the next send. While a stop is
 pending the winbar keeps its spinner and shows the stopped icon just before it in the
-gutter, like the steer icon.
+gutter, like the steer icon. Delegation cancellation remains latched for the rest of the
+stopped turn, including queued calls that have not started; only a new turn resets it.
 
 The markdown file is the only serialization of the history, but a session is a small set
 of sidecar files: the audit log (R-audit-log), the scratch notes file, and the `assets/`
@@ -278,10 +288,29 @@ transcript, audit log and assets into a new directory.
 
 Why: no second serialization format to keep in sync. Ordinary session buffers are listed
 and keep their real markdown filenames, so native buffer navigation works; subagents
-(`b:yap_agent`) and live tail buffers stay unlisted (subagents also out of the winbar
-overview), and a tool tail opens with live(). The transcript filename is the only
+(`b:yap_agent`) stay unlisted until their transcript is displayed in a window,
+then remain listed when hidden, including when their parent closes. Live tail
+buffers stay unlisted (subagents also out of the winbar overview), and a tool tail opens with live(). The transcript filename is the only
 permanent title: it outranks the generated description in every view, and the
 description is regenerated after each successful turn.
+
+Child sessions keep a bold `SUBAGENT` winbar label in active and inactive windows,
+including narrow splits. When space permits, the overview island shows the
+child's generated word in bold, without a parent id or a second id chip.
+New children use their parent's directory name followed by a short word from
+`data/subagent-names.txt` (for example `25-002-waffle`) as directory names.
+The island shows only `waffle`, supplying a handle for native commands such as `:bd waffle`.
+Allocation selects its starting word with OS-backed randomness, independent of
+Lua's global random seed, avoids words already present in buffer paths across
+projects, and atomically reserves a fresh directory, never overwriting saved sessions.
+After exhausting the pool, allocation appends a number. The model-supplied
+agent role stays separate from this handle. Ordinary sessions retain their
+standard directory ids; older child directories are not renamed.
+A virtual reminder above the
+trailing user heading says that replying continues the child, not the caller. Both
+cues derive from the parent link, survive reopening, and never enter saved or sent
+text. A standalone agent role without a parent link gets neither cue. Sending stays
+unblocked.
 
 `sessions(scope)` is the session picker: `"cwd"` (the default) lists the current
 project's sessions, `"all"` every session under the root (suffixing the project when the
@@ -373,7 +402,9 @@ schedules a send. Clearing the body retracts an authorized queue; stopping or fa
 the turn does not send it.
 
 Only those two headings delimit sections: any other `# @...` line is ordinary content.
-Editing or removing a pending steer updates/cancels it in the backend. Consumed bodies
+Editing or removing a pending steer updates/cancels it in the backend. A pending model
+change and a pending steer supersede only updates of their own kind; neither evicts the
+other. Consumed bodies
 are removed and saved with a blank line under the heading; unsent edits still need
 `:write` and prompt on exit. Inline virtual text shows each section's state (uncommitted
 / pending / scheduled) without modifying the file.
@@ -592,7 +623,9 @@ decision. They cover network egress, remote execution and side effects (`ssh`,
 leaving the machine, privilege (`shutdown`, `sudo`), fork bombs and secret reveals; a
 match was already approved, so it runs unsandboxed without prompting twice. read, write,
 edit, search and sessions reads pause before touching a secret path (~/.ssh, ~/.gnupg, ~/.aws,
-~/.config/sops, /etc/ssh, /run/agenix, /run/agenix.d, /etc/agenix).
+~/.config/sops, /etc/ssh, /run/agenix, /run/agenix.d, /etc/agenix). Checks compare literal
+and resolved requests against literal and resolved secret roots, so relocating a protected
+directory through a symlink does not remove its protection. Resolution errors require approval.
 
 Rules are declared in the tool's own file via `Gate`; `yap guard`, the Board and
 `tools.Match` → `safety.MatchRules` all read that one registry, walking it in
@@ -612,7 +645,7 @@ confinement or a destination-scoped capability.
 `agent/safety/secrets.go` holds the shared secret-path list; `scrub.go` redacts what
 still reaches a result.
 
-Only one Board window is visible across Neovim. `guard()` / `<leader>g` works
+Only one Board window is visible across Neovim. `guard()` / `<leader>b` works
 from any buffer. If Board is visible in the current tab, the toggle closes it;
 if it is in another tab, the toggle moves it here. With no visible Board it opens
 below the current editing window or session. With no open sessions it reports
@@ -641,9 +674,13 @@ and Recent approvals use plain branch labels without disclosure icons. Recent
 approvals starts collapsed and shows its count (`Recent approvals · N`); visible
 child rows make expansion apparent. Earlier entries omit individual branch
 connectors, retaining the ancestor rail and indentation. Their ancestor rails, icons and titles
-use the same non-italic muted history highlight as settled decisions.
+use the same non-italic muted history highlight as settled decisions. Earlier
+entries show a compact last-activity age using saved updated/created timestamps,
+falling back to file mtime. Discovery retains the timestamp; redraws do not read files.
 
-Row order stays stable; state changes never trigger automatic sorting.
+Subagent siblings sort by `created_at` descending, with transcript path as a stable
+tie-breaker; missing creation times sort last. Root order remains unchanged.
+State and last-activity changes never reorder rows.
 Window and buffer lifecycle events coalesce into a next-event-loop refresh and
 redraw, after Neovim finishes changing the layout. Buffer deletion must not wait
 for a timer or another keypress to update transcript visibility.
@@ -663,7 +700,7 @@ and exact reason; details remain actionable. Settled decisions stay beneath Rece
 approvals. Known outside-write-path wording is shortened; unknown wording is retained.
 Opening a parent discovers its saved descendants once from project-scoped metadata;
 redraws never scan the archive or load child buffers. Saved children remain under
-their parent and are replaced without duplication when opened. `+` remains the
+their parent and are replaced without duplication when opened. `<leader>y` remains the
 conversation archive picker. A loaded child without an open parent is a root.
 Live and finished children remain while their parent is open or the child itself
 is loaded.
@@ -671,7 +708,7 @@ is loaded.
 Session and group rows have no disclosure arrows; their child rows show expansion. `<Tab>` or `za` expands
 and collapses them. From inside a group, Tab/za closes the nearest enclosing
 group unless the row has its own expandable details; selection returns to its
-heading while retaining its screen position. Enter also toggles Earlier and Recent approvals headings;
+heading while retaining its screen position where viewport clamping permits. Enter also toggles Earlier and Recent approvals headings;
 on session rows it inspects the transcript or pending call. Recent approvals are flat, newest-first lines:
 Allowed, Auto-allowed, Denied or Timed out, followed by the tool and target.
 The history heading shares the sibling rail with child sessions and Earlier
@@ -679,25 +716,36 @@ subagents, with decisions nested beneath it. A dedicated history highlight uses 
 explicitly disables italic and bold, including after a colourscheme change.
 They have no folds, background, reason or age; inspect opens the full call.
 Incoming events never take focus or move the cursor to new work. Refreshes preserve
-the selected row, cursor column and screen position in each window, including on
-blank lines. Hidden selections fall back to their nearest visible ancestor;
+the selected row and cursor column in each window, including on
+blank lines. They preserve the screen position while rows overflow, but clamp the
+viewport after shrinkage, collapse, resize or reopening so empty bottom space never
+hides available rows above. When all rows fit, the viewport starts at line one.
+Hidden selections fall back to their nearest visible ancestor;
 otherwise keep the nearest surviving line. Unchanged text is not rewritten.
 The toolbar shows the panel title, parked count and auto-accept indicator, not
 a repeated history count, session ID or description. History counts live on the group heading.
 
-`r`/`d` answer only the selected approval. `<CR>`/`i` open the selected session,
+`r`/`d` answer only the selected approval. `i` replaces Board with the selected
+transcript in its current window, revealing the pending or historical call when
+applicable. `<CR>` opens the selected session,
 activity or tool transcript like quickfix, in the last normal editing window in the
 current tab, falling back to a split above Board. Board-local `Ctrl-W v` and
 `Ctrl-W s` open the selected transcript or call in a new vertical or horizontal
 split of that editing window, never of Board. Focus moves to the new split.
 Board stays open. `Y` keeps copying
 the selected bash command. `]a`/`[a` navigate all visible approvals and `]r`/`[r`
-navigate roots. `s` opens scratch and `t` opens
+navigate roots. In transcripts, `]y`/`[y` replace the current window with the next
+or previous loaded session in the visible Board order and synchronize its selection,
+without focusing another window or expanding groups. Without a visible Board,
+they follow the complete open-session tree. From Board, `]y`/`[y` open the next or previous transcript in the last editing
+window, keeping Board visible and synchronized. They wrap through visible loaded session and
+subagent rows, skipping groups, decisions and unloaded saved children without
+expanding collapsed branches. `s` opens scratch and `t` opens
 the existing live tail for the selected row's actual session or subagent, not
 the drawer's invoking owner or the subagent's parent. Scratch and output share one companion window below Board; switching preserves
-both buffers. Closing the companion returns to Board. `s` and `<leader>j` in
+both buffers. Closing the companion returns to Board. `s` and `<leader>s` in
 Board open scratch for the selected actual session, adopting saved children
-without replacing any transcript window. From a transcript, `<leader>j` opens
+without replacing any transcript window. From a transcript, `<leader>s` opens
 scratch below that transcript. Invoking scratch from elsewhere focuses an already
 visible scratch in this tab; invoking from scratch closes it. Draft cursor and
 normal-mode entry are preserved. Other tabs are never selected by these toggles. The contextual `t` hint appears
@@ -758,7 +806,9 @@ journal line per turn (model, tokens, cost, ms), and one `summary` line per gene
 session description (`kind` `user` or `answer` plus the `description`), so the history
 of auto-generated titles is durable. Streamed bash output is NOT duplicated here
 (R-live-output-tail). The file is the authoritative record and survives restarts; a fork
-copies it, and a `:file`/`:saveas` rename keeps it.
+copies it, and a `:file`/`:saveas` rename keeps it. Tool-call arguments are scrubbed as
+decoded JSON, recursively including embedded JSON strings and sensitive fields. Redaction
+changes only the audit copy, never the arguments passed to execution.
 
 OpenAI HTTP attempts emit `cache_request`, `cache_response`, and `cache_stream`
 records, joined by a process-local `request_seq`. They retain request field/item
@@ -902,6 +952,9 @@ subagent; opening or hiding its buffer must not start or reset that clock. The s
 picker reads elapsed time from that running turn, never from window state. Terminal
 frames, process exit and pipe failures finalize it through the same path. Wiping the
 buffer detaches the turn and cancels its timer before stopping the process.
+A send reserves per-buffer preflight ownership before yielding to a document query or
+UI callback. Stop and teardown invalidate that reservation; resumed work must still own
+it before changing the transcript or dispatching a request.
 
 #### R-turn-complete-event — Turn completion is a first-class event
 

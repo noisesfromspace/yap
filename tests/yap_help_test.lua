@@ -1,31 +1,56 @@
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ model_groups = th.MOCK })
 local buf = yap.new()
+local session_win = vim.api.nvim_get_current_win()
 
-local function find_map(maps, lhs, desc)
-  for _, map in ipairs(maps) do
-    if map.lhs == lhs and map.desc == desc then
-      return true
-    end
-  end
+local help_root = vim.fn.tempname()
+vim.fn.mkdir(help_root .. "/doc", "p")
+vim.fn.writefile(vim.fn.readfile(th.ROOT .. "/doc/yap.txt"), help_root .. "/doc/yap.txt")
+vim.cmd("helptags " .. vim.fn.fnameescape(help_root .. "/doc"))
+vim.opt.runtimepath:prepend(help_root)
+
+local function check_help(key, tag)
+  local win = vim.api.nvim_get_current_win()
+  local source = vim.api.nvim_get_current_buf()
+  local mapping = vim.fn.maparg(key, "n", false, true)
+  assert(type(mapping.callback) == "function", key .. " help shortcut missing")
+  mapping.callback()
+  assert(vim.bo.buftype == "help", key .. " did not open Vim help")
+  assert(vim.api.nvim_get_current_line():find("*" .. tag .. "*", 1, true), "wrong help section")
+  assert(vim.api.nvim_win_get_config(0).relative == "", "help opened as a float")
+  assert(vim.api.nvim_win_get_buf(win) == source, "help replaced its source panel")
+  vim.cmd.close()
+  vim.api.nvim_set_current_win(win)
 end
 
-assert(find_map(vim.api.nvim_buf_get_keymap(buf, "n"), "g?", "yap: show shortcuts"), "g? shortcut missing")
-local panel, win = yap.show_keymaps(buf)
-assert(vim.api.nvim_win_is_valid(win), "shortcut panel did not open")
-local lines = th.lines(panel)
-assert(lines:match("Yap shortcuts %(current buffer%)"), "panel heading missing")
-assert(lines:match("send"), "buffer-local shortcuts missing")
-assert(lines:match("sessions"), "global shortcuts missing")
-assert(
-  lines:find("Next message", 1, true)
-    and lines:find("Fold all agent messages", 1, true)
-    and lines:find("Toggle fold", 1, true),
-  "fold/navigation shortcuts missing"
-)
-assert(lines:find("[a / ]a", 1, true), "paired prev/next keys not combined")
-assert(lines:find("Previous / Next assistant message", 1, true), "paired description not combined")
-assert(not lines:find("yap: z", 1, true), "native fold passthroughs leaked into help")
-assert(lines:match("Search with /, n and N"), "native-search hint missing")
-vim.api.nvim_win_close(win, true)
-print("OK help panel")
+check_help("g?", "yap-keymaps")
+yap.scratch_toggle()
+check_help("g?", "yap-scratch")
+vim.api.nvim_set_current_win(session_win)
+yap.live(buf)
+check_help("g?", "yap-live")
+require("harness.ui.guard").toggle()
+check_help("g?", "yap-board-shortcuts")
+check_help("?", "yap-board-shortcuts")
+
+-- A remapped help key is shared by all panels; an empty key disables it.
+for _, key in ipairs({ "gh", "" }) do
+  vim.api.nvim_set_current_win(session_win)
+  vim.cmd("only")
+  yap.setup({ keymaps = { help = key } })
+  local session = yap.new()
+  local win = vim.api.nvim_get_current_win()
+  local function check_mapping()
+    assert(vim.fn.maparg("g?", "n", false, true).buffer ~= 1, "old help key still bound")
+    if key ~= "" then
+      assert(vim.fn.maparg(key, "n", false, true).buffer == 1, "custom help key missing")
+    end
+  end
+  check_mapping()
+  yap.scratch_toggle()
+  check_mapping()
+  vim.api.nvim_set_current_win(win)
+  yap.live(session)
+  check_mapping()
+end
+print("OK help pages")

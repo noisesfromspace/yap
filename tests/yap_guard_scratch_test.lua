@@ -67,13 +67,13 @@ local function check_open(target)
   assert(th.lines(ordinary) == "ordinary editing buffer stays put", "scratch changed editing contents")
   assert(#vim.api.nvim_tabpage_list_wins(0) == count + 1, "scratch opened extra windows")
   assert(vim.fn.mode() == "n", "scratch entered insert mode")
-  key((vim.g.mapleader or "\\") .. "j")
+  key((vim.g.mapleader or "\\") .. "s")
   assert(vim.api.nvim_get_current_win() == boardwin, "scratch close did not return to Guard")
   assert(#vim.api.nvim_tabpage_list_wins(0) == count, "scratch close left its window open")
 end
 select("Earlier subagents · 1")
 key("<Tab>")
-for _, open_key in ipairs({ "s", (vim.g.mapleader or "\\") .. "j" }) do
+for _, open_key in ipairs({ "s", (vim.g.mapleader or "\\") .. "s" }) do
   for _, target in ipairs({ { "scratch-selected", selected }, { "live-scout", child } }) do
     select(target[1])
     key(open_key)

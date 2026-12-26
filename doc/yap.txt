@@ -349,8 +349,9 @@ The full conversation stays in the buffer.
                         invocation saves a separate, timestamp-named Yap
                         session file containing its request, answer or error,
                         and apply status. It can be reopened directly with
-                        :edit, but is omitted from + / g+ and the winbar
-                        overview. No default keymap for either form.
+                        :edit, but is omitted from the session pickers
+                        (<leader>y / <leader>Y) and the winbar overview.
+                        No default keymap for either form.
 *:YapSetup*
 :YapSetup              Guide native-provider configuration with async pickers.
                         Choose OpenAI, Anthropic, Gemini or DeepSeek, then a
@@ -413,8 +414,10 @@ appending/sending. See |yap-keymaps| for the default shortcuts that call these.
 ==============================================================================
 4. KEYMAPS                                                    *yap-keymaps*
 
-Set only in Yap buffers, except +, g+ and <leader>g, which are global. Every
-binding has a `keymaps` config key (|yap-configuration|). Defaults:
+Set only in Yap buffers, except <leader>y, <leader>Y and <leader>b,
+which are global.
+Transcript bindings have `keymaps` config keys (|yap-configuration|).
+Board actions and session-cycling keys are fixed. Defaults:
 
   <C-s> (n, i)          Send the buffer. The reply streams in.
   <C-c>                 Finish the current response and tool calls, then stop
@@ -428,19 +431,19 @@ binding has a `keymaps` config key (|yap-configuration|). Defaults:
                         marker as a record, excludes both from the next
                         request, and opens a fresh prompt.
   <leader>m             Change model (picker, see change_model()).
-  <leader>g             Open/close the Board (see guard()).
+  <leader>b             Open/close the Board (see guard()).
   <leader>t             Watch the live tool tail (see live()).
-  <leader>s             Pick a message: messages newest-first, jumping to the
+  <leader>p             Pick a message: messages newest-first, jumping to the
                         message's prose (see symbols()).
 
-  <leader>j             Toggle the scratch buffer (see |yap-scratch|).
+  <leader>s             Toggle the scratch buffer (see |yap-scratch|).
   <C-Enter> (n, i)      Pick a template (see insert()). A template is inserted
                         and sent; to merge a skill, call insert(name) instead.
                         In scratch, insert the raw file at the cursor instead.
-  +                     Pick a saved session to resume (current project).
-  g+                    Same as +, but every project.
-  g?                    Show the current Yap shortcuts in a searchable
-                        floating window; use `/`, `n` and `N`.
+  <leader>y             Pick a saved session to resume (current project).
+  <leader>Y             Same as <leader>y, but every project.
+  g?                    Open Yap help in a normal Vim help window. In scratch,
+                        Board and the live tail, open that panel's help section.
   <Tab>                 Toggle the fold under the cursor.
   ]m  [m                Next / previous message heading.
   ]u  [u                Next / previous user message.
@@ -642,7 +645,8 @@ NAME, SAVE & REOPEN                                    *yap-session-files*
   Save      Use |:write|. Yap also saves after each turn and when the buffer
             is no longer displayed in any window. The file is created when
             the buffer opens; normal modified-state and exit prompts apply.
-  Reopen    Use |:edit| or `nvim <file>.md`, or pick a session with + / g+.
+  Reopen    Use |:edit| or `nvim <file>.md`, or pick a session with
+            <leader>y / <leader>Y.
             External provider/model transcripts need a `data_dir` pointing
             to their sidecars. Ordinary Markdown is left alone.
   Fork      Use |:YapFork| to copy the current conversation into an independent
@@ -692,9 +696,9 @@ SESSION PICKER                                        *harness.sessions()*
 
 `require("harness").sessions(scope)` opens the picker:
 
-  +    sessions()        Saved sessions in the current project (default).
-  g+   sessions("all")   Saved sessions across all projects; rows
-                         include the project to distinguish worktrees.
+  <leader>y  sessions()        Saved sessions in the current project (default).
+  <leader>Y  sessions("all")   Saved sessions across all projects; rows
+                             include the project to distinguish worktrees.
 
 Custom-path transcripts appear only while open. After closing, reopen the
 file directly. They otherwise behave like ordinary sessions,
@@ -750,7 +754,7 @@ index.
 
 SCRATCH, STEER & QUEUE                                        *yap-scratch*
 
-<leader>j toggles the scratch buffer. Write under `# @steer` or `# @queue`,
+<leader>s toggles the scratch buffer. Write under `# @steer` or `# @queue`,
 then press <C-s> with the cursor in that section:
 
   Section    Session idle             Turn running
@@ -915,11 +919,11 @@ because a closed fold is one visual row.
 
 Watching running sessions                              *yap-supervision*
 
-Use <leader>t for the current session's live tool output and <leader>g for
+Use <leader>t for the current session's live tool output and <leader>b for
 the invoking session owner's Board, showing the live work tree across
 open sessions (|yap-board|). Both keys work in every Yap panel. The
 panels stay in session → Board → log order regardless of
-which you open first. Use <leader>j to steer or queue (|yap-scratch|), or
+which you open first. Use <leader>s to steer or queue (|yap-scratch|), or
 <leader>m to change the model (|change_model()|).
 
 The winbar's left icon shows idle, awaiting your reply, stopped, stopping,
@@ -930,10 +934,17 @@ When session auto-accept is on (|yap-board|), an `auto-approval` badge
 appears in the active window. Subagent winbars also show it when their
 parent's auto-accept is on.
 The other icons beside the state show a pending `# @steer`, queued
-`# @queue`, or queued `:YapClear`. A `󰑓` (plain ⟳)
+`# @queue`, or queued `:YapClear`. A `↺` (plain ⟳)
 appears while the backend waits out a transient failure before retrying the
 step that had not yet produced output. The overview island starts with the
 session's directory ID (e.g. `23-004`), usable with `:b` or `:bd`.
+Subagents instead show their own short generated word (e.g. `waffle`),
+so `:bd waffle` closes that child. New child directories combine the parent's
+ID and that word (e.g. `23-004-waffle`); the island shows only the word.
+The word pool is editable in
+`data/subagent-names.txt`, one lowercase word per line. Existing child
+sessions keep their directory names. New names avoid existing buffer paths
+and saved directories; a numeric suffix is added when the word pool is full.
 The overview island counts open Yap sessions, including the one
 in view, by state: approval, streaming, awaiting you, stopped, errored, or
 idle. Subagents and one-shot eval records are excluded; subagent activity
@@ -1194,7 +1205,7 @@ sandbox still applies inside the jail.
 YAP BOARD                                                *yap-board*
                                                          *yap-guard-board*
 
-<leader>g toggles Board from any buffer. Only one Board window is visible in
+<leader>b toggles Board from any buffer. Only one Board window is visible in
 Neovim: toggling closes it in this tab or moves it here from another tab.
 Yap Board is a read-only overview of all open sessions in this Neovim.
 Session and subagent rows form an aligned table without headings or row IDs, with no blank separators. Unicode tree rails connect children and details. The configured
@@ -1220,9 +1231,9 @@ A loaded child without an open parent is a root. Live and finished children
 remain while the parent is open or the child is loaded. Opening a saved
 parent restores its child metadata once, without loading their transcripts;
 board redraws do not scan the archive. Open a saved child with Enter.
-+ / g+ remain the conversation archive pickers.
+<leader>y / <leader>Y remain the conversation archive pickers.
 
-<leader>g works from any buffer. Outside a session, it toggles an existing
+<leader>b works from any buffer. Outside a session, it toggles an existing
 Board in this tab, moves it here from another tab, or opens below the current window. If there
 are no open Yap sessions, it reports that instead of opening an empty panel.
 
@@ -1278,11 +1289,15 @@ BOARD SHORTCUTS                                          *yap-board-shortcuts*
 
   r / d       Approve / deny only the selected approval.
   <CR>        Toggle group headings; otherwise open transcript/pending call.
-  i           Open the selected session, activity or tool transcript.
+  i           Replace Board with the selected transcript or call.
   <Tab> / za  Expand / collapse; toggle the parked approval's reason.
   ]a / [a     Next / previous visible approval across the tree.
   ]r / [r     Next / previous root.
-  s / <leader>j  Open scratch for the selected session.
+  ]y / [y     In Board: open next/previous loaded session in the editing window.
+              In a transcript: switch this window in visible Board order.
+              Board stays open and follows the selected session. Without
+              Board, use the complete open-session tree.
+  s / <leader>s  Open scratch for the selected session.
   Ctrl-W v    Open selected transcript/call in a new vertical editing split.
   Ctrl-W s    Open selected transcript/call in a new horizontal editing split.
   t           Open the selected session's live tail, even before output arrives.
@@ -1290,17 +1305,18 @@ BOARD SHORTCUTS                                          *yap-board-shortcuts*
   Y           Copy the current entry's bash command, folded or open, to the
               unnamed (`"`) and clipboard (`+`) registers.
   q           Close the board without answering approvals.
-  ?           Open this shortcut reference in Vim help.
+  ? / g?      Open this shortcut reference in Vim help.
 
-<CR> and i open transcripts like quickfix: reuse the last normal editing
+i replaces Board with the selected transcript in the same window.
+<CR> opens transcripts like quickfix: reuse the last normal editing
 window in the current tab, or create a split above Board if none remains.
 Board stays open.
 
 Scratch and output share a companion window below Board, preserving their
-buffers when switching. Closing it returns to Board. Both s and <leader>j
+buffers when switching. Closing it returns to Board. Both s and <leader>s
 from Board target the selected actual session or subagent; saved children
 are adopted without replacing a transcript window. From a transcript,
-<leader>j opens scratch below it. Invoking scratch elsewhere focuses its
+<leader>s opens scratch below it. Invoking scratch elsewhere focuses its
 existing window in this tab; invoking from scratch closes it. Draft cursor
 and normal-mode entry are preserved; other tabs are not selected. A subagent row opens that subagent's tail, not its
 parent's. The t hint appears for loaded sessions even before output arrives, never on
@@ -1321,7 +1337,7 @@ panel title and global parked count
 and auto-accept indicator.
 The contextual footer shows only r approve / d deny on an approval, <CR>
 open, t output for loaded sessions (never on a parked approval), and ? help.
-The help popup lists the remaining shortcuts and labels a session auto-accept
+The help page lists the remaining shortcuts and labels a session auto-accept
 as dangerous. The footer sits in the statusline, or on the last buffer line
 when 'laststatus' is 0 or 3.
 
@@ -1452,7 +1468,7 @@ balance, where retrying buys nothing), `network error`, `provider error` (a
 transient server-side failure), and `context window exceeded` (|:YapCompact|).
 
 Transient failures opening the response stream are retried by the backend:
-three times, with jittered backoff of roughly 2s, 4s and 8s. The `󰑓` icon
+three times, with jittered backoff of roughly 2s, 4s and 8s. The `↺` icon
 shows the wait; each attempt is a `retry` record in the audit log (|yap-audit|). A
 failure after output has streamed is never retried: the partial reply is kept,
 marked, and excluded from the next request.
