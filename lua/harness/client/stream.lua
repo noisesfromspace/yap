@@ -36,6 +36,7 @@ local servers = state.servers
 local subagent_children = state.subagent_children
 local subagent_done = state.subagent_done
 local pending_approvals = state.pending_approvals
+local preflight, confirmations = {}, {}
 local turn_start_ns = vim.api.nvim_create_namespace("yap_turn_start")
 
 -- A hard stop within this window discards the partial (R-error-surface).
@@ -877,6 +878,7 @@ end
 -- Wiping the buffer abandons its turn; queued pipe/timer callbacks must
 -- not flush text or finalize it after the buffer is gone.
 function M.forget(buf)
+  preflight[buf], confirmations[buf] = nil, nil
   local turn, process = running[buf], servers[buf]
   running[buf], servers[buf] = nil, nil
   if turn then
@@ -912,11 +914,9 @@ local function send_markers(buf, combo, cwd, override, ts)
   return { event.prelude(parts, ts, table.concat(summary, "; ")), "" }
 end
 
-function M.send(buf, override)
-  buf = buf or vim.api.nvim_get_current_buf()
-  if running[buf] then
-    vim.notify("yap: turn already running; press <C-c> (or call stop()) to interrupt it", vim.log.levels.WARN)
-    return false
+local function send(buf, override, resume, token)
+  local function current()
+    return preflight[buf] == token and vim.api.nvim_buf_is_loaded(buf)
   end
   -- A missing binary is not a startup error: surface it once, actionably,
   -- the first time a managed session starts a turn (LSP attach warns too),
@@ -928,6 +928,9 @@ function M.send(buf, override)
   -- Import standalone photo paths before parsing or starting the turn. The
   -- resulting reference is visible in the buffer and survives later sends.
   local imported, attach_err = require("harness.client.attachment").import_paths(buf)
+  if not current() then
+    return false
+  end
   if not imported then
     vim.notify("yap: " .. attach_err, vim.log.levels.WARN)
     return false
@@ -946,6 +949,9 @@ function M.send(buf, override)
   -- nil means no document server is attached, so the backend validates the
   -- request itself and titling is skipped.
   local messages = document.messages(buf)
+  if not current() then
+    return false
+  end
   if messages and #messages == 0 then
     vim.notify("yap: no message to send; write under # @user", vim.log.levels.WARN)
     return
@@ -953,14 +959,20 @@ function M.send(buf, override)
 
   -- Label the session from the latest user message before transient context
   -- is appended, so the title model never sees a context tail.
-  describe.refresh(buf, "user", messages)
+  describe.refresh(buf, "user", messages or {})
 
   -- Transient context is appended to the trailing user message by the
   -- backend (R-request-context-tail), not here.
   local extra = context.snapshot()
+  if not current() then
+    return false
+  end
   -- The harness's own boilerplate is a stable system prefix, kept first so
   -- it never perturbs the prompt cache.
   local system_prompt = system.about(buf)
+  if not current() then
+    return false
+  end
 
   -- A refused pre-flight send has not started a turn: keep the previous
   -- disposition until the cost guard has actually authorized this one.
@@ -977,9 +989,38 @@ function M.send(buf, override)
   -- nothing when the answer is no. Every send route funnels through here; a
   -- subagent is never blocked because it has nobody to answer (R-cost-guard).
   local combo = provider .. "/" .. model
-  if not costguard.check(buf, combo, messages, fm ~= nil and fm.subagent_parent ~= nil) then
+  confirmations[buf] = token
+  local allowed = costguard.check(buf, combo, messages, fm ~= nil and fm.subagent_parent ~= nil, function(approved)
+    -- Even an inline UI answer must wait for the caller's scratch rollback.
+    token.resume = function()
+      if confirmations[buf] ~= token then
+        return
+      end
+      confirmations[buf] = nil
+      if not approved or not vim.api.nvim_buf_is_loaded(buf) or running[buf] then
+        return
+      end
+      local p, m = config.current_combo(buf)
+      if p .. "/" .. m ~= combo then
+        return
+      end
+      if resume then
+        resume(approved)
+      else
+        M.send(buf, approved)
+      end
+    end
+    if token.finished then
+      vim.schedule(token.resume)
+    end
+  end)
+  if not current() then
     return false
   end
+  if not allowed then
+    return false
+  end
+  confirmations[buf] = nil
   errors[buf] = nil
   state.error_code[buf] = nil
   stopped[buf] = nil
@@ -1088,9 +1129,39 @@ function M.send(buf, override)
   audit.append_event(buf, { type = "turn_start", combo = combo, cwd = cwd, ts = ts })
   return true
 end
+
+function M.send(buf, override, resume)
+  buf = buf or vim.api.nvim_get_current_buf()
+  if running[buf] or preflight[buf] then
+    vim.notify("yap: turn already running; press <C-c> (or call stop()) to interrupt it", vim.log.levels.WARN)
+    return false
+  end
+  if not vim.api.nvim_buf_is_loaded(buf) then
+    return false
+  end
+  local token = {}
+  preflight[buf], confirmations[buf] = token, nil
+  local ok, result = pcall(send, buf, override, resume, token)
+  if preflight[buf] == token then
+    preflight[buf] = nil
+  end
+  if not ok then
+    if confirmations[buf] == token then
+      confirmations[buf] = nil
+    end
+    error(result, 0)
+  end
+  token.finished = true
+  if token.resume then
+    vim.schedule(token.resume)
+  end
+  return result
+end
+
 --- Cancel the in-flight turn for the current buffer (the backend survives).
 function M.stop(buf, opts)
   buf = buf or vim.api.nvim_get_current_buf()
+  preflight[buf], confirmations[buf] = nil, nil
   local turn = running[buf]
   if opts and opts.focus and turn then
     turn.stop_win = vim.api.nvim_get_current_win()

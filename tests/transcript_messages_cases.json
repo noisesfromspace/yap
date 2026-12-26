@@ -244,5 +244,75 @@
     "content": "next"
    }
   ]
+ },
+ {
+  "name": "fenced-markers-preserved-user-backticks",
+  "text": "# @user\n```markdown\n<!-- yap:thinking\nliteral thinking\n-->\n<!-- yap:error -->\n<!-- /yap:thinking -->\n<!-- /yap:tool -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [\n  {\"type\":\"custom\"}\n] -->\n<!-- yap:tool {\"id\":\"example\",\"name\":\"read\",\"arguments\":{}} -->\nliteral result\n<!-- yap:ui -->\nliteral UI\n<!-- /yap:ui -->\n<!-- /yap:tool -->\n```\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "```markdown\n<!-- yap:thinking\nliteral thinking\n-->\n<!-- yap:error -->\n<!-- /yap:thinking -->\n<!-- /yap:tool -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [\n  {\"type\":\"custom\"}\n] -->\n<!-- yap:tool {\"id\":\"example\",\"name\":\"read\",\"arguments\":{}} -->\nliteral result\n<!-- yap:ui -->\nliteral UI\n<!-- /yap:ui -->\n<!-- /yap:tool -->\n```"
+   }
+  ]
+ },
+ {
+  "name": "fenced-markers-preserved-user-tildes",
+  "text": "# @user\n~~~~markdown\n<!-- yap:thinking\nliteral thinking\n-->\n<!-- yap:error -->\n<!-- /yap:thinking -->\n<!-- /yap:tool -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [\n  {\"type\":\"custom\"}\n] -->\n<!-- yap:tool {\"id\":\"example\",\"name\":\"read\",\"arguments\":{}} -->\nliteral result\n<!-- yap:ui -->\nliteral UI\n<!-- /yap:ui -->\n<!-- /yap:tool -->\n~~~~\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "~~~~markdown\n<!-- yap:thinking\nliteral thinking\n-->\n<!-- yap:error -->\n<!-- /yap:thinking -->\n<!-- /yap:tool -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [\n  {\"type\":\"custom\"}\n] -->\n<!-- yap:tool {\"id\":\"example\",\"name\":\"read\",\"arguments\":{}} -->\nliteral result\n<!-- yap:ui -->\nliteral UI\n<!-- /yap:ui -->\n<!-- /yap:tool -->\n~~~~"
+   }
+  ]
+ },
+ {
+  "name": "standalone-markers-stripped-user",
+  "text": "# @user\nbefore\n<!-- /yap:tool -->\n<!-- /yap:ui -->\n<!-- yap:model {} -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [{\"type\":\"custom\"}] -->\nafter\n",
+  "messages": [
+   {
+    "role": "user",
+    "content": "before\nafter"
+   }
+  ]
+ },
+ {
+  "name": "fenced-markers-preserved-assistant-backticks",
+  "text": "# @assistant\n```markdown\n<!-- yap:thinking\nliteral thinking\n-->\n<!-- yap:error -->\n<!-- /yap:thinking -->\n<!-- /yap:tool -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [\n  {\"type\":\"custom\"}\n] -->\n<!-- yap:tool {\"id\":\"example\",\"name\":\"read\",\"arguments\":{}} -->\nliteral result\n<!-- yap:ui -->\nliteral UI\n<!-- /yap:ui -->\n<!-- /yap:tool -->\n```\n",
+  "messages": [
+   {
+    "role": "assistant",
+    "content": "```markdown\n<!-- yap:thinking\nliteral thinking\n-->\n<!-- yap:error -->\n<!-- /yap:thinking -->\n<!-- /yap:tool -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [\n  {\"type\":\"custom\"}\n] -->\n<!-- yap:tool {\"id\":\"example\",\"name\":\"read\",\"arguments\":{}} -->\nliteral result\n<!-- yap:ui -->\nliteral UI\n<!-- /yap:ui -->\n<!-- /yap:tool -->\n```"
+   }
+  ]
+ },
+ {
+  "name": "fenced-markers-preserved-assistant-tildes",
+  "text": "# @assistant\n~~~~markdown\n<!-- yap:thinking\nliteral thinking\n-->\n<!-- yap:error -->\n<!-- /yap:thinking -->\n<!-- /yap:tool -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [\n  {\"type\":\"custom\"}\n] -->\n<!-- yap:tool {\"id\":\"example\",\"name\":\"read\",\"arguments\":{}} -->\nliteral result\n<!-- yap:ui -->\nliteral UI\n<!-- /yap:ui -->\n<!-- /yap:tool -->\n~~~~\n",
+  "messages": [
+   {
+    "role": "assistant",
+    "content": "~~~~markdown\n<!-- yap:thinking\nliteral thinking\n-->\n<!-- yap:error -->\n<!-- /yap:thinking -->\n<!-- /yap:tool -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [\n  {\"type\":\"custom\"}\n] -->\n<!-- yap:tool {\"id\":\"example\",\"name\":\"read\",\"arguments\":{}} -->\nliteral result\n<!-- yap:ui -->\nliteral UI\n<!-- /yap:ui -->\n<!-- /yap:tool -->\n~~~~"
+   }
+  ]
+ },
+ {
+  "name": "standalone-markers-stripped-assistant",
+  "text": "# @assistant\nbefore\n<!-- /yap:tool -->\n<!-- /yap:ui -->\n<!-- yap:model {} -->\n<!-- yap:event {\"type\":\"custom\"} -->\n<!-- yap:events [{\"type\":\"custom\"}] -->\nafter\n",
+  "messages": [
+   {
+    "role": "assistant",
+    "content": "before\nafter"
+   }
+  ]
+ },
+ {
+  "name": "tool-single-event-metadata-and-standalone-markers",
+  "text": "# @assistant\n<!-- yap:tool {\"id\":\"t\",\"name\":\"read\",\"arguments\":{}} -->\nresult\n<!-- yap:model {} -->\n<!-- yap:event {\"type\":\"custom\"} -->\nmetadata tail\n<!-- /yap:tool -->\nafter\n",
+  "messages": [
+   {
+    "role": "assistant",
+    "content": "Tool call: read\nArguments: {}\nTool result:\nresult\nafter"
+   }
+  ]
  }
 ]

@@ -72,6 +72,83 @@ func TestIsSecretPathSymlink(t *testing.T) {
 	}
 }
 
+func TestSecretPathRootSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "real")
+	root := filepath.Join(dir, "policy")
+	alias := filepath.Join(dir, "alias")
+	for _, link := range []string{root, alias} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := secretPaths
+	secretPaths = []string{root}
+	t.Cleanup(func() { secretPaths = old })
+
+	for _, exists := range []bool{false, true} {
+		if exists {
+			if err := os.Mkdir(target, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, base := range []string{root, target, alias} {
+			for _, path := range []string{base, filepath.Join(base, "new", "identity")} {
+				if !IsSecretPath(path) {
+					t.Errorf("exists=%v: missed %s", exists, path)
+				}
+			}
+		}
+		for _, path := range []string{target + "-public/file", root + "-public/file", filepath.Join(dir, "ordinary")} {
+			if IsSecretPath(path) {
+				t.Errorf("exists=%v: non-secret matched %s", exists, path)
+			}
+		}
+	}
+
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	newTarget := filepath.Join(dir, "rotated")
+	if err := os.Symlink(newTarget, root); err != nil {
+		t.Fatal(err)
+	}
+	if !IsSecretPath(filepath.Join(newTarget, "identity")) {
+		t.Fatal("retargeted root not protected")
+	}
+	if IsSecretPath(filepath.Join(target, "identity")) {
+		t.Fatal("old target remained protected after root moved")
+	}
+}
+
+func TestSecretPathResolutionFailure(t *testing.T) {
+	dir := t.TempDir()
+	loop := filepath.Join(dir, "loop")
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Fatal(err)
+	}
+	old := secretPaths
+	secretPaths = []string{filepath.Join(dir, "policy")}
+	t.Cleanup(func() { secretPaths = old })
+	if !IsSecretPath(filepath.Join(loop, "file")) {
+		t.Fatal("request resolution error must require approval")
+	}
+	secretPaths = []string{loop}
+	for _, path := range []string{filepath.Join(loop, "file"), filepath.Join(dir, "ordinary")} {
+		if !IsSecretPath(path) {
+			t.Fatalf("policy resolution error must require approval: %s", path)
+		}
+	}
+	rootLink := filepath.Join(dir, "root-link")
+	if err := os.Symlink(string(filepath.Separator), rootLink); err != nil {
+		t.Fatal(err)
+	}
+	secretPaths = []string{rootLink}
+	if !IsSecretPath(filepath.Join(dir, "ordinary")) {
+		t.Fatal("root-wide secret alias must require approval")
+	}
+}
+
 func TestSecretPathRule(t *testing.T) {
 	rule := SecretPathRule("reads a secret path")
 	if rule.Name != "reads a secret path" || rule.Match == nil {

@@ -176,6 +176,21 @@ type boundaryUpdate struct {
 	steer    string
 	provider string
 	model    string
+	hasSteer bool
+}
+
+func pushBoundaryUpdate(ch chan boundaryUpdate, u boundaryUpdate) {
+	u.hasSteer = u.provider == ""
+	select {
+	case pending := <-ch:
+		if u.provider == "" {
+			u.provider, u.model = pending.provider, pending.model
+		} else if pending.hasSteer {
+			u.steer, u.hasSteer = pending.steer, true
+		}
+	default:
+	}
+	ch <- u
 }
 
 type boundaryQueue struct {
@@ -190,7 +205,8 @@ func (q *boundaryQueue) poll() turn.Boundary {
 		case u := <-q.updates:
 			if u.provider != "" {
 				q.model = turn.Boundary{Provider: u.provider, Model: u.model}
-			} else {
+			}
+			if u.hasSteer || u.provider == "" {
 				q.steer = u.steer // empty steer cancels a pending steer
 			}
 		default:
@@ -261,20 +277,6 @@ func serve(in io.Reader, out io.Writer) error {
 	var stopMu sync.Mutex
 	var stopRequested bool
 
-	// push delivers an update to the running turn, always keeping the latest
-	// one (an older pending steer/model is superseded, not queued).
-	push := func(ch chan boundaryUpdate, u boundaryUpdate) {
-		select {
-		case ch <- u:
-		default:
-			select {
-			case <-ch:
-			default:
-			}
-			ch <- u
-		}
-	}
-
 	go func() {
 		scanner := bufio.NewScanner(in)
 		scanner.Buffer(make([]byte, 4096), 16*1024*1024)
@@ -322,14 +324,14 @@ func serve(in io.Reader, out io.Writer) error {
 					ch := updateCh
 					updateMu.Unlock()
 					if ch != nil {
-						push(ch, boundaryUpdate{steer: reply.Text}) // empty text cancels
+						pushBoundaryUpdate(ch, boundaryUpdate{steer: reply.Text}) // empty text cancels
 					}
 				case "model":
 					updateMu.Lock()
 					ch := updateCh
 					updateMu.Unlock()
 					if ch != nil {
-						push(ch, boundaryUpdate{provider: reply.Provider, model: reply.Model})
+						pushBoundaryUpdate(ch, boundaryUpdate{provider: reply.Provider, model: reply.Model})
 					}
 				case "cancel":
 					stopMu.Lock()

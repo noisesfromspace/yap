@@ -175,7 +175,7 @@ function M.steer(buf, text)
   return true
 end
 
-local function scratch_dispatch_queue(owner, section, scratch)
+local function scratch_dispatch_queue(owner, section, scratch, override)
   if not vim.api.nvim_buf_is_valid(owner) or state.is_running(owner) then
     return false
   end
@@ -212,17 +212,42 @@ local function scratch_dispatch_queue(owner, section, scratch)
   local before = vim.api.nvim_buf_line_count(owner)
   document.append_message(owner, "user", lines)
   local after = vim.api.nvim_buf_line_count(owner)
-  if not harness().send(owner) then
+  local appended = vim.api.nvim_buf_get_lines(owner, 0, after, false)
+  local scratch_tick = vim.api.nvim_buf_get_changedtick(scratch)
+  local retry_tick
+  if
+    not harness().send(owner, override, function(approved)
+      if
+        vim.api.nvim_buf_is_loaded(owner)
+        and vim.api.nvim_buf_is_loaded(scratch)
+        and vim.b[scratch].yap_owner == owner
+        and vim.api.nvim_buf_get_changedtick(scratch) == scratch_tick
+        and M.section_text(scratch, section) == item
+        and vim.api.nvim_buf_get_changedtick(owner) == retry_tick
+      then
+        scratch_dispatch_queue(owner, section, scratch, approved)
+      end
+    end)
+  then
     -- The draft stays in the scratch, so drop the message it produced: a retry
     -- must not send it twice. Only the lines just appended are removed, which
     -- leaves any error marker the failed send wrote in place.
-    if after > before then
-      vim.api.nvim_buf_set_lines(owner, before, after, false, {})
+    if vim.api.nvim_buf_is_loaded(owner) then
+      if after > before and vim.deep_equal(vim.api.nvim_buf_get_lines(owner, 0, after, false), appended) then
+        vim.api.nvim_buf_set_lines(owner, before, after, false, {})
+      end
+      retry_tick = vim.api.nvim_buf_get_changedtick(owner)
     end
     vim.notify("yap: send failed; scratch draft was not consumed", vim.log.levels.WARN)
     return true
   end
-  M.set_section(scratch, section, {})
+  if
+    vim.api.nvim_buf_is_loaded(scratch)
+    and vim.api.nvim_buf_get_changedtick(scratch) == scratch_tick
+    and M.section_text(scratch, section) == item
+  then
+    M.set_section(scratch, section, {})
+  end
   return true
 end
 

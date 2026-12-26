@@ -1,9 +1,72 @@
 package safety
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
+
+func TestScrubToolArgs(t *testing.T) {
+	const synthetic = "synthetic-audit-value"
+	content := `{"password":"` + synthetic + `","other":"kept"}`
+	input, err := json.Marshal(map[string]any{
+		"path":    "config.json",
+		"content": content,
+		"nested": []any{
+			map[string]any{"POSTGRES_PASSWORD": map[string]any{"value": synthetic}},
+			map[string]any{"authorization": []string{synthetic}},
+			map[string]any{"password": 12345},
+			map[string]any{"password": true},
+			map[string]any{"password": nil},
+			"password=" + synthetic,
+		},
+		"number": json.Number("9007199254740993"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := string(input)
+	got := ScrubToolArgs(original)
+	if strings.Contains(got, synthetic) || !strings.Contains(got, redacted) {
+		t.Fatalf("nested secret leaked: %s", got)
+	}
+	var decoded struct {
+		Path    string      `json:"path"`
+		Content string      `json:"content"`
+		Number  json.Number `json:"number"`
+	}
+	if err := json.Unmarshal([]byte(got), &decoded); err != nil {
+		t.Fatalf("audit arguments are not JSON: %v", err)
+	}
+	if decoded.Path != "config.json" || decoded.Number.String() != "9007199254740993" {
+		t.Fatalf("benign fields changed: %+v", decoded)
+	}
+	if decoded.Content != `{"other":"kept","password":"[REDACTED]"}` {
+		t.Fatalf("nested JSON not scrubbed: %q", decoded.Content)
+	}
+	if string(input) != original || !strings.Contains(original, synthetic) {
+		t.Fatal("original execution arguments changed")
+	}
+	for _, input := range []string{`{"content":"unterminated`, "password=" + synthetic} {
+		if got := ScrubToolArgs(input); got != Scrub(input) {
+			t.Errorf("invalid JSON fallback = %q, want %q", got, Scrub(input))
+		}
+	}
+}
+
+func TestScrubToolArgsEncodedFieldAndPlainText(t *testing.T) {
+	for _, input := range []string{
+		`{"pass\u0077ord":"synthetic-value"}`,
+		`{"content":"{\"password\":\"synthetic-value\"}"}`,
+		`{"content":"password=synthetic-value\nkeep this"}`,
+		`{"items":[{"content":"{\"password\":{\"deep\":\"synthetic-value\"}}"}]}`,
+	} {
+		got := ScrubToolArgs(input)
+		if !json.Valid([]byte(got)) || strings.Contains(got, "synthetic-value") || !strings.Contains(got, redacted) {
+			t.Errorf("ScrubToolArgs(%s) = %s", input, got)
+		}
+	}
+}
 
 func TestScrub(t *testing.T) {
 	cases := []struct {

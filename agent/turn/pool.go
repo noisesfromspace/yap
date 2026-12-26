@@ -65,7 +65,7 @@ func runParallelRound(calls []llm.ToolCall, round int, slots bool, canonical io.
 			render.EmitToolCloser(out)
 			wire.EmitToolSlot(ids[i], header.String())
 		}
-		wire.EmitEvent(map[string]any{"type": "tool_call", "id": call.ID, "name": call.Name, "args": safety.Scrub(string(call.Input))})
+		wire.EmitEvent(map[string]any{"type": "tool_call", "id": call.ID, "name": call.Name, "args": safety.ScrubToolArgs(string(call.Input))})
 	}
 
 	results := make([]taskResult, len(calls))

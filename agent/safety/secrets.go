@@ -98,7 +98,7 @@ func IsSecretPath(p string) bool {
 	p = utils.ExpandHome(p)
 	abs, err := filepath.Abs(p)
 	if err != nil {
-		return false
+		return true
 	}
 	if isSecretPath(filepath.Clean(abs)) {
 		return true
@@ -107,7 +107,19 @@ func IsSecretPath(p string) bool {
 	if err != nil {
 		return true
 	}
-	return isSecretPath(resolved)
+	if isSecretPath(resolved) {
+		return true
+	}
+	for _, root := range secretPaths {
+		resolvedRoot, err := utils.ResolvePath(root)
+		if err != nil {
+			return true
+		}
+		if resolvedRoot == string(filepath.Separator) || pathIsUnder(filepath.Clean(abs), resolvedRoot) || pathIsUnder(resolved, resolvedRoot) {
+			return true
+		}
+	}
+	return false
 }
 
 // SecretPathRule builds a guard rule that pauses a call whose inspected path

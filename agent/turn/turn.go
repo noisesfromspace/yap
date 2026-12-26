@@ -453,6 +453,10 @@ func Run(ctx context.Context, providerName, model string, req Request, outw io.W
 // next.
 func RunCached(ctx context.Context, providerName, model string, req Request, outw io.Writer, poll func() Boundary, shouldStop func() bool, hist *NativeHistory) (retErr error) {
 	start := time.Now()
+	if hist != nil && req.Context != "" {
+		*hist = NativeHistory{}
+		hist = nil
+	}
 	defer func() {
 		if hist != nil && retErr != nil {
 			*hist = NativeHistory{} // failed sends cannot extend the last good native prefix
@@ -866,7 +870,7 @@ func RunCached(ctx context.Context, providerName, model string, req Request, out
 			pad()
 			render.EmitToolHeader(out, call)
 			// Full call and result are recorded in the audit log (R-audit-log).
-			wire.EmitEvent(map[string]any{"type": "tool_call", "id": call.ID, "name": call.Name, "args": safety.Scrub(string(call.Input))})
+			wire.EmitEvent(map[string]any{"type": "tool_call", "id": call.ID, "name": call.Name, "args": safety.ScrubToolArgs(string(call.Input))})
 			start := time.Now()
 			finish := wire.CaptureApprovalDecisions()
 			value := callTool(call, req.Tools)

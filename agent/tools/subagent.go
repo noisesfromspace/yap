@@ -35,14 +35,17 @@ func NewSubagentStop() {
 	subagentStopMu.Unlock()
 }
 
-// BroadcastSubagentStop closes the current stop channel and installs a fresh one.
+// BroadcastSubagentStop closes the current stop channel until the next turn.
 func BroadcastSubagentStop() {
 	subagentStopMu.Lock()
-	ch := SubagentStop
-	SubagentStop = make(chan struct{})
-	subagentStopMu.Unlock()
-	if ch != nil {
-		close(ch)
+	defer subagentStopMu.Unlock()
+	if SubagentStop == nil {
+		SubagentStop = make(chan struct{})
+	}
+	select {
+	case <-SubagentStop:
+	default:
+		close(SubagentStop)
 	}
 }
 
@@ -175,7 +178,18 @@ func init() {
 			delete(SubagentProgresses, id)
 			subagentMu.Unlock()
 		}()
+		subagentStopMu.Lock()
+		select {
+		case <-stop:
+			subagentStopMu.Unlock()
+			return "", "", fmt.Errorf("subagent cancelled")
+		case <-wire.TurnContext().Done():
+			subagentStopMu.Unlock()
+			return "", "", fmt.Errorf("subagent cancelled")
+		default:
+		}
 		wire.EmitSubagentRequest(id, a.Name, a.System, a.Model, a.Task, a.Tools)
+		subagentStopMu.Unlock()
 		// Two deadlines: a hard cap on the whole delegation, and an
 		// inactivity deadline that resets on every sign of child progress.
 		hard := time.NewTimer(subagentWait)

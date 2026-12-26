@@ -1,6 +1,7 @@
 package safety
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 )
@@ -36,7 +37,10 @@ var scrubWhole = []*regexp.Regexp{
 // Groups: 1 = key, 2 = operator and whitespace, 3/4 = quoted value contents,
 // 5 = an unquoted value (including a `{...}` object). Quoted values may contain
 // spaces and backslash escapes.
-var scrubAssign = regexp.MustCompile(`(?i)([A-Za-z0-9_]*(?:api[_-]?key|apikey|secret[_-]?(?:access[_-]?)?key|access[_-]?key|private[_-]?key|client[_-]?secret|api[_-]?secret|access[_-]?token|auth[_-]?token|refresh[_-]?token|password|passwd|authorization))(["']?\s*[:=]\s*)(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s"',;}{]+|\{[^{}]*\}))`)
+const scrubSecretName = `[A-Za-z0-9_]*(?:api[_-]?key|apikey|secret[_-]?(?:access[_-]?)?key|access[_-]?key|private[_-]?key|client[_-]?secret|api[_-]?secret|access[_-]?token|auth[_-]?token|refresh[_-]?token|password|passwd|authorization)`
+
+var scrubField = regexp.MustCompile(`(?i)^` + scrubSecretName + `$`)
+var scrubAssign = regexp.MustCompile(`(?i)(` + scrubSecretName + `)(["']?\s*[:=]\s*)(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s"',;}{]+|\{[^{}]*\}))`)
 
 // Scrub redacts obvious secrets from s and repairs bytes that are not valid
 // UTF-8 to U+FFFD. Tool output is where raw bytes enter the session, which is
@@ -50,6 +54,45 @@ func Scrub(s string) string {
 	}
 	s = scrubAssignments(s)
 	return s
+}
+
+// ScrubToolArgs returns a redacted audit copy of serialized tool arguments.
+// Invalid JSON falls back to the text scrubber.
+func ScrubToolArgs(s string) string {
+	if !json.Valid([]byte(s)) {
+		return Scrub(s)
+	}
+	var value any
+	decoder := json.NewDecoder(strings.NewReader(s))
+	decoder.UseNumber()
+	if err := decoder.Decode(&value); err != nil {
+		return Scrub(s)
+	}
+	out, err := json.Marshal(scrubArgumentValue(value))
+	if err != nil {
+		return redacted
+	}
+	return string(out)
+}
+
+func scrubArgumentValue(value any) any {
+	switch v := value.(type) {
+	case map[string]any:
+		for key, item := range v {
+			if scrubField.MatchString(key) {
+				v[key] = redacted
+			} else {
+				v[key] = scrubArgumentValue(item)
+			}
+		}
+	case []any:
+		for i, item := range v {
+			v[i] = scrubArgumentValue(item)
+		}
+	case string:
+		return ScrubToolArgs(v)
+	}
+	return value
 }
 
 // scrubAssignments replaces just the value of each assignment, keeping the

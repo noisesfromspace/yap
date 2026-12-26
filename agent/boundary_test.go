@@ -33,6 +33,34 @@ func TestBoundaryQueueCoalescesAndClears(t *testing.T) {
 	}
 }
 
+func TestBoundaryPushKeepsModelAndSteer(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		updates []boundaryUpdate
+		want    turn.Boundary
+	}{
+		{"model then steer", []boundaryUpdate{{provider: "a", model: "m1"}, {steer: "go"}}, turn.Boundary{Provider: "a", Model: "m1", Steer: "go"}},
+		{"steer then model", []boundaryUpdate{{steer: "go"}, {provider: "a", model: "m1"}}, turn.Boundary{Provider: "a", Model: "m1", Steer: "go"}},
+		{"latest each", []boundaryUpdate{{steer: "old"}, {provider: "a", model: "m1"}, {steer: "new"}, {provider: "b", model: "m2"}}, turn.Boundary{Provider: "b", Model: "m2", Steer: "new"}},
+		{"cancel steer keeps model", []boundaryUpdate{{steer: "old"}, {provider: "a", model: "m1"}, {steer: ""}}, turn.Boundary{Provider: "a", Model: "m1"}},
+		{"model keeps cancelled steer", []boundaryUpdate{{steer: "old"}, {steer: ""}, {provider: "a", model: "m1"}}, turn.Boundary{Provider: "a", Model: "m1"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ch := make(chan boundaryUpdate, 1)
+			q := boundaryQueue{updates: ch}
+			for _, update := range tc.updates {
+				pushBoundaryUpdate(ch, update)
+			}
+			if got := q.poll(); got != tc.want {
+				t.Fatalf("poll = %+v, want %+v", got, tc.want)
+			}
+			if got := q.poll(); got != (turn.Boundary{}) {
+				t.Fatalf("updates repeated: %+v", got)
+			}
+		})
+	}
+}
+
 func TestEmitTerminalFrames(t *testing.T) {
 	for _, tc := range []struct {
 		name string

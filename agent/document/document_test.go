@@ -79,6 +79,28 @@ func checkRenderedProse(t *testing.T, prose, want string) {
 	check(strings.Split(prose, ""))
 }
 
+func TestMarkerLineClassification(t *testing.T) {
+	text := strings.Join([]string{
+		"# @user",
+		"```markdown",
+		"<!-- yap:thinking",
+		"-->",
+		"<!-- /yap:tool -->",
+		"<!-- yap:event {} -->",
+		"<!-- yap:tool {} -->",
+		"```",
+		"<!-- /yap:tool -->",
+		"<!-- yap:event {} -->",
+	}, "\n")
+	doc := Parse(text)
+	if len(doc.Regions) != 0 {
+		t.Fatalf("standalone markers gained regions: %+v", doc.Regions)
+	}
+	if want := map[int]bool{9: true, 10: true}; !reflect.DeepEqual(doc.markerLines, want) {
+		t.Fatalf("marker lines = %v, want %v", doc.markerLines, want)
+	}
+}
+
 func BenchmarkParseTranscript(b *testing.B) {
 	text := "---\ntitle: benchmark\n---\n"
 	for i := 0; i < 1000; i++ {

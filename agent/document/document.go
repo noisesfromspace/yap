@@ -26,6 +26,7 @@ type Document struct {
 	Headings    []Heading `json:"headings"`
 	Regions     []Region  `json:"regions"`
 	Frontmatter int       `json:"frontmatter"`
+	markerLines map[int]bool
 }
 
 // Heading is a message boundary: a `# @role` line.
@@ -57,6 +58,7 @@ var (
 
 // scan holds the mutable forward-pass state, mirroring structure.lua's ctx.
 type scan struct {
+	markerLines map[int]bool
 	headings    []Heading
 	regions     []Region
 	inner       [][]Heading         // per-region inner headings, same index as regions
@@ -71,7 +73,7 @@ type scan struct {
 // non-nil so the result is stable for JSON consumers.
 func Parse(text string) *Document {
 	lines := strings.Split(text, "\n")
-	s := &scan{headings: []Heading{}, regions: []Region{}, tool: -1}
+	s := &scan{headings: []Heading{}, regions: []Region{}, markerLines: make(map[int]bool), tool: -1}
 	frontmatter := frontmatterEnd(lines)
 	for i, line := range lines {
 		s.step(i+1, line)
@@ -82,6 +84,7 @@ func Parse(text string) *Document {
 		Headings:    s.headings,
 		Regions:     s.regions,
 		Frontmatter: frontmatter,
+		markerLines: s.markerLines,
 	}
 }
 
@@ -104,6 +107,9 @@ func (s *scan) step(n int, line string) {
 		}
 	}
 	if !s.fence.Inside() && !s.inComment {
+		if render.IsMarkerLine(line) {
+			s.markerLines[n] = true
+		}
 		if s.tool >= 0 && (strings.HasPrefix(line, "<!-- yap:event ") || strings.HasPrefix(line, "<!-- yap:events ")) {
 			r := &s.regions[s.tool]
 			if r.MetadataStart == 0 {

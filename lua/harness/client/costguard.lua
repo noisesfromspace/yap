@@ -37,9 +37,10 @@ function M.context_tokens(buf, messages)
 end
 
 --- True when this send may proceed. False parks it: `ask` has already opened
---- the confirmation, and choosing "send anyway" re-enters the send.
+--- the confirmation. `resume` receives the approved override, or nil on cancel.
+--- Without it, approval re-enters stream.send().
 --- `unattended` is true for a subagent, which is never blocked.
-function M.check(buf, combo, messages, unattended)
+function M.check(buf, combo, messages, unattended, resume)
   local cfg = config.price_guard or {}
   if unattended or cfg.enabled == false then
     return true
@@ -56,22 +57,43 @@ function M.check(buf, combo, messages, unattended)
   if vim.b[buf][APPROVED] == combo then
     return true
   end
-  M.ask(buf, combo, ctx, cost)
+  M.ask(buf, combo, ctx, cost, resume)
   return false
 end
 
 --- Ask about one turn. "Send anyway" covers the rest of the session for this
 --- model, so a repeated expensive turn does not nag; switching model re-arms
 --- the guard, because the approval is keyed by combo.
-function M.ask(buf, combo, ctx, cost)
+function M.ask(buf, combo, ctx, cost, resume)
   local question =
     string.format("%s · %s context × %d steps ≈ $%.2f", combo, require("harness.util").fmt_tokens(ctx), STEPS, cost)
+  local answered = false
   vim.ui.select({ "Send anyway", "Switch model…", "Cancel" }, { prompt = question }, function(choice)
-    if choice == "Send anyway" and vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_is_loaded(buf) then
+    if answered then
+      return
+    end
+    answered = true
+    if not vim.api.nvim_buf_is_loaded(buf) then
+      if resume then
+        resume(nil)
+      end
+      return
+    end
+    if choice == "Send anyway" then
       vim.b[buf][APPROVED] = combo
-      require("harness.client.stream").send(buf, { combo = combo, cost = cost })
-    elseif choice == "Switch model…" then
-      require("harness").change_model(nil)
+      local override = { combo = combo, cost = cost }
+      if resume then
+        resume(override)
+      else
+        require("harness.client.stream").send(buf, override)
+      end
+    else
+      if resume then
+        resume(nil)
+      end
+      if choice == "Switch model…" then
+        require("harness").change_model(nil)
+      end
     end
   end)
 end

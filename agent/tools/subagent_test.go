@@ -2,6 +2,7 @@ package tools
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ func resetSubagentGlobals() func() {
 	oldReplies, oldProgress := SubagentReplies, SubagentProgresses
 	oldWait, oldInactivity := subagentWait, subagentInactivityWait
 	oldID := subagentID.Load()
+	oldStop := SubagentStop
+	NewSubagentStop()
 	SubagentReplies = make(map[string]chan SubagentReply)
 	SubagentProgresses = make(map[string]chan SubagentProgress)
 	subagentID.Store(0)
@@ -24,6 +27,7 @@ func resetSubagentGlobals() func() {
 		SubagentReplies, SubagentProgresses = oldReplies, oldProgress
 		subagentWait, subagentInactivityWait = oldWait, oldInactivity
 		subagentID.Store(oldID)
+		SubagentStop = oldStop
 	}
 }
 
@@ -219,6 +223,54 @@ func TestSubagentSystemForwarded(t *testing.T) {
 		!strings.Contains(ev, `"system":"Investigate the bug"`) ||
 		!strings.Contains(ev, `"name":"investigator"`) {
 		t.Fatalf("inline system/name not forwarded to the request event: %q", ev)
+	}
+}
+
+func TestSubagentLateStarterAfterStop(t *testing.T) {
+	restore := resetSubagentGlobals()
+	defer restore()
+	subagentWait = 50 * time.Millisecond
+	var out bytes.Buffer
+	oldWriter := wire.SetFrameWriter(&out)
+	defer wire.SetFrameWriter(oldWriter)
+	tool, _ := Get("subagent")
+	args := []byte(`{"system":"Late child","task":"t","tools":["read"]}`)
+	BroadcastSubagentStop()
+	BroadcastSubagentStop()
+	_, _, err := tool.Run(args)
+	if err == nil || !strings.Contains(err.Error(), "cancelled") {
+		t.Fatalf("late starter should cancel, got %v", err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("cancelled call emitted frames: %s", out.String())
+	}
+	if len(SubagentReplies) != 0 || len(SubagentProgresses) != 0 {
+		t.Fatal("cancelled call leaked delegation channels")
+	}
+	NewSubagentStop()
+	subagentWait = time.Millisecond
+	subagentInactivityWait = time.Second
+	_, _, err = tool.Run(args)
+	if err == nil || !strings.Contains(err.Error(), "timed out") || !strings.Contains(out.String(), `"type":"subagent_request"`) {
+		t.Fatalf("new turn should allow requests: err=%v frames=%s", err, out.String())
+	}
+}
+
+func TestSubagentAlreadyCancelledContextEmitsNoRequest(t *testing.T) {
+	restore := resetSubagentGlobals()
+	defer restore()
+	subagentWait = 50 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	wire.SetTurnContext(ctx)
+	defer wire.SetTurnContext(context.Background())
+	var out bytes.Buffer
+	oldWriter := wire.SetFrameWriter(&out)
+	defer wire.SetFrameWriter(oldWriter)
+	tool, _ := Get("subagent")
+	_, _, err := tool.Run([]byte(`{"system":"Late child","task":"t","tools":["read"]}`))
+	if err == nil || !strings.Contains(err.Error(), "cancelled") || out.Len() != 0 {
+		t.Fatalf("cancelled context: err=%v frames=%s", err, out.String())
 	}
 }
 

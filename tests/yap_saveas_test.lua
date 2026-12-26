@@ -53,4 +53,82 @@ local saveas_renamed = session_dir .. "/" .. vim.fn.fnamemodify(copy_target, ":t
 assert(vim.api.nvim_buf_get_name(buf) == saveas_renamed, ":saveas re-rooted the session")
 assert(vim.fn.getfperm(project) == before_perm, "project directory permissions changed after :saveas")
 
+local session = require("harness.session")
+local source = vim.b[buf].yap_path
+local collision = session_dir .. "/occupied.md"
+local occupied = { "unrelated transcript", "must survive" }
+vim.fn.writefile(occupied, collision)
+local data_dir = vim.b[buf].yap_data_dir
+local function preserved()
+  assert(vim.deep_equal(vim.fn.readfile(collision), occupied), "collision destination changed")
+  assert(vim.fn.filereadable(source) == 1, "collision deleted source")
+  assert(vim.b[buf].yap_path == source, "collision changed session identity")
+  assert(vim.api.nvim_buf_get_name(buf) == source, "collision left buffer under destination name")
+  assert(vim.b[buf].yap_data_dir == data_dir, "collision changed sidecars")
+end
+for _, command in ipairs({
+  "file occupied.md",
+  "saveas " .. vim.fn.fnameescape(collision),
+  "saveas! " .. vim.fn.fnameescape(collision),
+}) do
+  local source_lines = vim.fn.readfile(source)
+  vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "unsaved text before " .. command })
+  local buffer_lines = th.lines(buf)
+  pcall(vim.cmd, command)
+  preserved()
+  assert(vim.deep_equal(vim.fn.readfile(source), source_lines), "rejection wrote the source")
+  assert(th.lines(buf) == buffer_lines, "rejection lost unsaved text")
+  session.save(buf)
+  preserved()
+  vim.cmd("write")
+  preserved()
+end
+
+-- A saveas outside the session can collide only after its basename is re-rooted.
+local external = project .. "/occupied.md"
+pcall(vim.cmd, "saveas " .. vim.fn.fnameescape(external))
+preserved()
+assert(vim.fn.filereadable(external) == 0, "rejected saveas still wrote its external destination")
+
+-- Also reject a late reconciliation after saveas has already written a copy.
+vim.cmd("noautocmd saveas " .. vim.fn.fnameescape(external))
+local written_copy = vim.fn.readfile(external)
+local saved, err = session.save(buf)
+assert(not saved and err, "direct save accepted a colliding pending rename")
+preserved()
+assert(vim.deep_equal(vim.fn.readfile(external), written_copy), "late rejection changed saveas copy")
+
+local late_target = session_dir .. "/already-written.md"
+vim.cmd("noautocmd saveas " .. vim.fn.fnameescape(late_target))
+local late_copy = vim.fn.readfile(late_target)
+local late_saved, late_err = session.save(buf)
+assert(not late_saved and late_err, "late canonical collision was accepted")
+preserved()
+assert(vim.deep_equal(vim.fn.readfile(late_target), late_copy), "late collision changed destination")
+
+-- A destination appearing between reconciliation and exclusive creation wins.
+local raced = session_dir .. "/raced.md"
+vim.cmd("noautocmd file " .. vim.fn.fnameescape(raced))
+local fs_open = vim.uv.fs_open
+vim.uv.fs_open = function(path, flags, mode)
+  if path == raced and flags == "wx" then
+    vim.fn.writefile({ "concurrent destination" }, raced)
+  end
+  return fs_open(path, flags, mode)
+end
+local ok, result, race_err = pcall(session.save, buf)
+vim.uv.fs_open = fs_open
+assert(ok and not result and race_err, "exclusive rename creation did not reject a race")
+preserved()
+assert(vim.fn.readfile(raced)[1] == "concurrent destination", "rename overwrote racing destination")
+
+-- An unloaded name can still be owned by another Neovim buffer.
+local reserved = session_dir .. "/reserved.md"
+local reserved_buf = vim.api.nvim_create_buf(true, false)
+vim.api.nvim_buf_set_name(reserved_buf, reserved)
+pcall(vim.cmd, "file reserved.md")
+preserved()
+assert(vim.api.nvim_buf_get_name(reserved_buf) == reserved, "rename stole another buffer's identity")
+vim.api.nvim_buf_delete(reserved_buf, { force = true })
+
 print("OK saveas-guard")

@@ -630,12 +630,14 @@ function M.setup(opts)
       if not vim.b[buf].yap then
         return
       end
-      local path, previous = session.reconcile_name(buf)
+      local _, previous, err = session.reconcile_name(buf)
+      if err then
+        error(err)
+      end
       if previous then
-        if vim.fn.filereadable(path) == 0 then
-          session.save(buf, previous)
-        elseif vim.fn.filereadable(previous) == 1 then
-          vim.fn.delete(previous)
+        local _, save_err = session.save(buf, previous)
+        if save_err then
+          error(save_err)
         end
         lsp.attach(buf)
       end

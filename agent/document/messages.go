@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
-
-	"boers.email/yap/agent/render"
 )
 
 // Message is one flattened transcript message: the request shape a send
@@ -174,7 +172,7 @@ func messagesFrom(doc *Document) []Message {
 					// Display-only events (guard decisions, duration, outcome)
 					// live inside the region now; they are never tool-result
 					// text, so keep them out of the flattened transcript.
-					if render.IsMarkerLine(lines[k-1]) {
+					if doc.markerLines[k] {
 						continue
 					}
 					acc = append(acc, lines[k-1])
@@ -204,7 +202,7 @@ func messagesFrom(doc *Document) []Message {
 		if hr, ok := headingAt[i]; ok {
 			flush()
 			role = hr
-		} else if render.IsMarkerLine(line) {
+		} else if doc.markerLines[i] {
 			// A single-line marker or orphan closer is never message text.
 		} else {
 			acc = append(acc, line)

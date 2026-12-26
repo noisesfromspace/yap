@@ -60,10 +60,15 @@ function M.touch(buf)
   frontmatter.write(buf, e, fm)
 end
 
+local function restore_name(buf, path)
+  vim.api.nvim_buf_call(buf, function()
+    vim.cmd("silent noautocmd keepalt file " .. vim.fn.fnameescape(path))
+  end)
+end
+
 --- Keep a pending :file/:saveas basename inside the session directory.
---- Return the session path and the previous path (false when unchanged).
---- Ordinary saves never call
---- set_name, since that resets Neovim's alternate-buffer tracking.
+--- Return path, previous (false when unchanged), or nil, false, error.
+--- Ordinary saves never call set_name (it resets alternate-buffer tracking).
 function M.reconcile_name(buf)
   local path = vim.b[buf].yap_path
   if not path then
@@ -78,8 +83,20 @@ function M.reconcile_name(buf)
     return path, false
   end
   local renamed = vim.fn.fnamemodify(path, ":h") .. "/" .. base
+  if renamed == path then
+    restore_name(buf, path)
+    return path, false
+  end
+  if vim.uv.fs_lstat(renamed) then
+    restore_name(buf, path)
+    return nil, false, "yap: rename refused; destination exists: " .. renamed
+  end
+  local ok, err = pcall(restore_name, buf, renamed)
+  if not ok then
+    restore_name(buf, path)
+    return nil, false, "yap: rename refused: " .. tostring(err)
+  end
   vim.b[buf].yap_path = renamed
-  pcall(vim.api.nvim_buf_set_name, buf, renamed)
   return renamed, path
 end
 
@@ -110,7 +127,20 @@ function M.save(buf, previous_path)
   -- A relative :file rename has not fired BufFilePost yet when save() is
   -- called directly afterwards. Reconcile it before choosing the write path.
   previous_path = previous_path or vim.b[buf].yap_path
-  path = M.reconcile_name(buf) or path
+  local reconciled, _, rename_err = M.reconcile_name(buf)
+  if rename_err then
+    return nil, rename_err
+  end
+  path = reconciled or path
+  if path ~= previous_path then
+    local fd, err = vim.uv.fs_open(path, "wx", 384)
+    if not fd then
+      vim.b[buf].yap_path = previous_path
+      restore_name(buf, previous_path)
+      return nil, "yap: cannot create renamed transcript: " .. tostring(err)
+    end
+    vim.uv.fs_close(fd)
+  end
   -- Where this session's sidecars live (audit log, assets): inside the
   -- sessions root it is the transcript's own parent. Recorded in frontmatter
   -- at creation and on later rewrites, so the .md can be moved out and still
@@ -190,17 +220,18 @@ function M.fork(buf, name, running)
   if running then
     -- send() has appended its in-progress # @assistant. Discard the
     -- current user/assistant pair and leave a fresh prompt.
+    local headings = structure.scan_lines(lines).headings
     local current_assistant
-    for i = #lines, 1, -1 do
-      if lines[i] == "# @assistant" then
+    for i = #headings, 1, -1 do
+      if headings[i].role == "assistant" then
         current_assistant = i
         break
       end
     end
     if current_assistant then
       for i = current_assistant - 1, 1, -1 do
-        if lines[i] == "# @user" then
-          lines = vim.list_slice(lines, 1, i - 1)
+        if headings[i].role == "user" then
+          lines = vim.list_slice(lines, 1, headings[i].line - 1)
           while lines[#lines] == "" do
             table.remove(lines)
           end
