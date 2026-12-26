@@ -16,6 +16,7 @@ local view = require("harness.ui.view")
 local picker = require("harness.ui.picker")
 local session = require("harness.session")
 local paths = require("harness.path")
+local subagent = require("harness.ui.subagent")
 
 local running = state.running
 -- Last backend error per buffer; shown in the winbar until the next send.
@@ -220,6 +221,7 @@ local function render_winbar(buf, win)
   win = win or vim.api.nvim_get_current_win()
   local _, model = config.current_combo(buf)
   local title = full_title(buf)
+  local caller = subagent.caller(buf)
   local icons = require("harness").config.icons
   local inactive = win ~= vim.api.nvim_get_current_win()
   local ok_w, width = pcall(vim.api.nvim_win_get_width, win)
@@ -386,15 +388,20 @@ local function render_winbar(buf, win)
       add_item(state_icons)
     end
 
-    -- The session's own id and the rollup share one island: the id is the
-    -- first chip, divided from the state counts by the same │ the counts use
-    -- among themselves. It lives here rather than in the center/right
-    -- variants so it outlives the rollup counts in the width ladder, and it
-    -- keeps the caps when the counts yield at a narrow width.
+    if caller then
+      add_item({ seg("SUBAGENT", "Subagent") })
+    end
+
+    -- Session ids share the overview island.
+    -- They outlive the rollup counts in the width ladder and keep the caps
+    -- when the counts yield at a narrow width.
     local id = show_id and session_id(buf) or nil
+    if caller and id then
+      id = id:match("%-([a-z]+%d*)$") or id
+    end
     local chips = {}
     if id then
-      chips[#chips + 1] = { id, "Idle" }
+      chips[#chips + 1] = { id, caller and "Subagent" or "Idle" }
     end
 
     -- The rollup totals open sessions by state, including this one. It is
@@ -812,6 +819,16 @@ local function define_winbar_hl()
   vim.api.nvim_set_hl(0, "YapIslandError", { fg = attr("YapError", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandApproval", { fg = attr("YapApproval", "fg"), bg = bg })
   vim.api.nvim_set_hl(0, "YapIslandIdle", { fg = attr("YapIdle", "fg") or fg, bg = bg })
+  vim.api.nvim_set_hl(0, "YapSubagent", {
+    default = true,
+    fg = attr("DiagnosticWarn", "fg") or fg,
+    bold = true,
+  })
+  vim.api.nvim_set_hl(0, "YapIslandSubagent", {
+    fg = attr("YapSubagent", "fg"),
+    bg = bg,
+    bold = true,
+  })
   -- A bold info-colored label distinguishes the mode from session state.
   vim.api.nvim_set_hl(0, "YapAuto", {
     default = true,

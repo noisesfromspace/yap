@@ -56,6 +56,8 @@ assert(not left():find("auto-approval", 1, true), "orphan label in narrow window
 vim.cmd("close")
 state.auto_accept[buf] = nil
 local parent = buf
+-- Leave room for the persistent child identity as well as auto-approval.
+vim.o.columns = 120
 buf = yap.new({ provider = "mock", model = "m1" })
 vim.b[buf].yap_subagent_parent = parent
 assert(not left():find("auto-approval", 1, true), "child label shown while disabled")

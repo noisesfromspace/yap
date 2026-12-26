@@ -18,6 +18,7 @@ let
       ../lua
       ../plugin
       ../doc
+      ../data
       ../README.md
       ../LICENSE
     ];
@@ -50,6 +51,9 @@ in
     pname = "yap";
     version = self.shortRev or self.dirtyShortRev or "dev";
     src = pluginSrc;
+    postInstall = ''
+      test -s "$out/data/subagent-names.txt"
+    '';
   };
 
   default = self.packages.${system}.agent;

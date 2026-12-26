@@ -129,13 +129,11 @@ function M.start(parent, ev)
     seen[name] = true
   end
   local parent_path = vim.b[parent].yap_path
-  local parent_name = paths.session_name(parent_path)
   local dir = paths.session_dir(vim.b[parent].yap_project_cwd or vim.fn.getcwd())
-  repeat
-    local random = vim.uv.random(3)
-    local hex = string.format("%02x%02x%02x", random:byte(1, 3))
-    child_path = paths.new_session_path(paths.child_session_dir(dir, parent_path), parent_name .. "-" .. hex)
-  until vim.fn.filereadable(child_path) == 0
+  child_path = require("harness.client.subagent_names").new_path(
+    paths.child_session_dir(dir, parent_path),
+    paths.session_name(parent_path)
+  )
   local ok, child = pcall(harness().new, {
     path = child_path,
     system = ev.system,
