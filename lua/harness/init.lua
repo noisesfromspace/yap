@@ -397,7 +397,7 @@ function M.setup(opts)
       context = "◔",
       cache = "↻", -- plain-Unicode cache-reuse marker
       running = "▶",
-      stopped = "⏹",
+      stopped = "■",
       error = "✗",
       waiting = "◉",
       idle = "○",

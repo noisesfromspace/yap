@@ -418,18 +418,18 @@ end
 local function glyphs()
   if require("harness").config.nerd_font then
     return {
-      error = "󰅙", -- nf-md-close-circle
+      error = "", -- nf-fa-times_circle
       timeout = "󰗎", -- nf-md-clock-alert-outline
       exit_failed = "󰀨", -- nf-md-alert-circle
-      exit_not_found = "󰍉", -- nf-md-magnify
-      exit_not_executable = "󰌾", -- nf-md-lock
+      exit_not_found = "", -- nf-fa-search
+      exit_not_executable = "", -- nf-fa-hand_stop_o
       exit_killed = "󰚌", -- nf-md-skull
-      denied = "󰻌", -- nf-md-shield-alert
-      approved = "󰄬", -- nf-md-check
+      denied = "", -- nf-fa-ban
+      approved = "", -- nf-fa-check
       auto_approved = require("harness").config.icons.auto_accept,
       cleared = "󰃢", -- nf-md-broom
-      forked = "󰓁", -- nf-md-source-fork
-      privileged = "󰆥", -- nf-md-crown
+      forked = "", -- nf-fa-code_fork
+      privileged = "", -- nf-fa-key
       subagent = "󱙺", -- nf-md-robot-outline
       mcp = "", -- cod-mcp (U+EC47)
       program = "󰆍", -- nf-md-console
@@ -437,13 +437,13 @@ local function glyphs()
       compact = "󰁄", -- nf-md-arrow_collapse_all
       prelude = "󰋽", -- nf-md-information-outline
       cleared_note = "󰃢", -- nf-md-broom
-      stopped_note = "󰓛", -- nf-md-stop
-      forked_note = "󰓁", -- nf-md-source-fork
+      stopped_note = "", -- nf-fa-stop
+      forked_note = "", -- nf-fa-code_fork
       reading_note = "󰊚", -- nf-md-gauge
       close_session = "󰍃", -- nf-md-logout
-      search = "󰍉", -- nf-md-magnify
+      search = "", -- nf-fa-search
       glob = "󰱽", -- nf-md-file-search-outline
-      fetch = "󰇚", -- nf-md-download
+      fetch = "", -- nf-fa-download
       models = "󰘚", -- nf-md-chip
       sessions = "󰥔", -- nf-md-clock
     }
@@ -500,8 +500,8 @@ local PROGRAM_GLYPHS = {
     make = "󰣪", -- nf-md-hammer
     cmake = "󰣪",
     ninja = "󰣪",
-    curl = "󰇚", -- nf-md-download
-    wget = "󰇚",
+    curl = "", -- nf-fa-download
+    wget = "",
     ssh = "󰢩", -- nf-md-console_network
     scp = "󰢩",
     sftp = "󰢩",

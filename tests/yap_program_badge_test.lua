@@ -58,19 +58,19 @@ assert(sign(buf, p).text == "󰊢", "multi-command must prefer the allowlisted p
 -- check: the crown is the more informative fact.
 buf, p = bash_sign("sudo make", { "make" }, true, { '<!-- yap:event {"type":"guard_decision","outcome":"approved"} -->', "" })
 local sudo = sign(buf, p)
-assert(sudo and sudo.text == "󰆥" and sudo.hl == "YapBadgeWarn", vim.inspect(sudo))
+assert(sudo and sudo.text == "" and sudo.hl == "YapBadgeWarn", vim.inspect(sudo))
 
 -- A denied sudo shows the denial, not the crown: the command never ran.
 buf, p = bash_sign("sudo make", { "make" }, true, { '<!-- yap:event {"type":"guard_decision","outcome":"denied"} -->', "" })
-assert(sign(buf, p).text == "󰻌", "denied sudo must show the denial glyph")
+assert(sign(buf, p).text == "", "denied sudo must show the denial glyph")
 
 -- An abnormal outcome outranks the program icon: a failed git shows the error.
 buf, p = bash_sign("git status", { "git" }, false, { '<!-- yap:event {"type":"tool_outcome","outcome":"error"} -->', "" })
-assert(sign(buf, p).text == "󰅙", "errored program must show the error glyph")
+assert(sign(buf, p).text == "", "errored program must show the error glyph")
 
 -- A gated but unprivileged command shows the approval check, not the program.
 buf, p = bash_sign("git push", { "git" }, false, { '<!-- yap:event {"type":"guard_decision","outcome":"approved"} -->', "" })
-assert(sign(buf, p).text == "󰄬", "approved program must show the approval check")
+assert(sign(buf, p).text == "", "approved program must show the approval check")
 
 -- A :YapClear replaces only the result body: the trailing tool_program event
 -- is display-only, so a cleared bash fold keeps its program icon instead of

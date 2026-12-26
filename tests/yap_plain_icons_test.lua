@@ -1,7 +1,7 @@
 local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
 local yap = th.boot({ nerd_font = false, model_groups = th.MOCK, icons = { steer = "→" } })
 local icons = yap.config.icons
-assert(icons.running == "▶" and icons.stopped == "⏹" and icons.error == "✗" and icons.waiting == "◉")
+assert(icons.running == "▶" and icons.stopped == "■" and icons.error == "✗" and icons.waiting == "◉")
 assert(icons.idle == "○" and icons.done == "✓" and icons.approval == "⚠")
 assert(icons.since == "" and icons.total == "" and icons.steer == "→")
 assert(icons.context == "◔", "plain mode should use a plain context icon")

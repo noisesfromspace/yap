@@ -58,7 +58,7 @@ assert(g.finish == 16, vim.inspect(g))
 local os = badge.sign(buf, o.start, o.finish)
 assert(os and os.text == "󰀨" and os.hl == "YapBadgeWarn", vim.inspect(os))
 local gs = badge.sign(buf, g.start, g.finish)
-assert(gs and gs.text == "󰻌" and gs.hl == "YapBadgeError", vim.inspect(gs))
+assert(gs and gs.text == "" and gs.hl == "YapBadgeError", vim.inspect(gs))
 
 -- The duration still renders in the closed tool fold's label.
 local function flat(label)

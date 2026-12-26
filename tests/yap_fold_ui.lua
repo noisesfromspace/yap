@@ -360,13 +360,13 @@ append(ready)
   check([[
 fresh()
 append('<!-- yap:tool {"id":"a","name":"bash"} -->\nGUARDED_RESULT\n')
-]], { "GUARDED_RESULT", "󰒘" }, { "tool: bash" })
+]], { "GUARDED_RESULT", "" }, { "tool: bash" })
   check([[
 append('<!-- yap:event {"type":"guard_decision","outcome":"auto-approved",')
-]], { "GUARDED_RESULT", "󰒘" })
+]], { "GUARDED_RESULT", "" })
   check([[
 append('"ts":"2025-09-29T19:22:33.125Z"} -->\n<!-- /yap:tool -->\n\n')
-]], { "GUARDED_RESULT", "<!-- yap:event" }, { "󰒘", "tool: bash", "2025-09-29 19:22:33 UTC" })
+]], { "GUARDED_RESULT", "<!-- yap:event" }, { "", "tool: bash", "2025-09-29 19:22:33 UTC" })
   check([[
 append([=[<!-- yap:tool {"id":"b","name":"read"} -->
 ```
@@ -383,11 +383,11 @@ local bash = badge.sign(buf, tools[1].start, tools[1].finish)
 assert(bash.text == require('harness').config.icons.auto_accept and bash.hl == 'YapBadgeComment')
 local read = badge.sign(buf, tools[2].start, tools[2].finish)
 assert(read.text == '󰗎' and read.hl == 'YapBadgeError')
-]], { "<!-- yap:event" }, { "󰒘", "󰗎", "tool: bash", "tool: read" })
+]], { "<!-- yap:event" }, { "", "󰗎", "tool: bash", "tool: read" })
   -- View 1 folds the assistant message, so its tool badges hide with it;
   -- the message heading itself carries no badge.
-  check("fold.set_view_level(1)", { "GUARDED_RESULT", "2025-09-29", "󰒘", "󰻌", "󰗎" }, { "▸ @assistant" })
-  check("fold.set_view_level(3)", nil, { "GUARDED_RESULT", "󰒘", "󰗎" })
+  check("fold.set_view_level(1)", { "GUARDED_RESULT", "2025-09-29", "", "", "󰗎" }, { "▸ @assistant" })
+  check("fold.set_view_level(3)", nil, { "GUARDED_RESULT", "", "󰗎" })
 end
 
 local ok, failure = xpcall(run, debug.traceback)

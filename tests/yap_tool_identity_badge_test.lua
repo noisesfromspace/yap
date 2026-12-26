@@ -19,9 +19,9 @@ local function sign_for(name, outcome)
 end
 
 for name, icons in pairs({
-  search = { "󰍉", "?" },
+  search = { "", "?" },
   glob = { "󰱽", "*" },
-  fetch = { "󰇚", "↓" },
+  fetch = { "", "↓" },
   models = { "󰘚", "M" },
   sessions = { "󰥔", "≡" },
 }) do
@@ -37,5 +37,5 @@ for _, name in ipairs({ "read", "edit", "write" }) do
   assert(sign_for(name) == nil, name .. " should have no identity icon")
 end
 local errored = sign_for("search", true)
-assert(errored and errored.text == "󰅙" and errored.hl == "YapBadgeError", vim.inspect(errored))
+assert(errored and errored.text == "" and errored.hl == "YapBadgeError", vim.inspect(errored))
 print("OK tool identity badges")

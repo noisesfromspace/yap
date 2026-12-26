@@ -27,7 +27,7 @@ assert(msgs[2].content == "partial answer", "error region leaked: " .. vim.inspe
 -- The `yap:error` region carries a gutter icon, like the other display
 -- regions (the opener sits on line 7, its closer on line 9).
 local err_sign = badge.sign(buf, 7, 9)
-assert(err_sign and err_sign.text == "󰅙" and err_sign.hl == "YapBadgeError", vim.inspect(err_sign))
+assert(err_sign and err_sign.text == "" and err_sign.hl == "YapBadgeError", vim.inspect(err_sign))
 
 -- 2. real send against missing provider -> error surfaces in winbar + buffer
 local buf2 = yap.new({ provider = "nosuch", model = "m" })

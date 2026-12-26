@@ -63,6 +63,6 @@ local errored = sign_for(
   header("e", '{"file_path":"' .. skills_dir .. '/cal.md"}'),
   { '<!-- yap:event {"type":"tool_outcome","outcome":"error"} -->' }
 )
-assert(errored and errored.text == "󰅙" and errored.hl == "YapBadgeError", vim.inspect(errored))
+assert(errored and errored.text == "" and errored.hl == "YapBadgeError", vim.inspect(errored))
 
 print("OK skill badge")

@@ -53,7 +53,7 @@ local errored = sign_for(
   header("e", "mcp_censys_get_dns_resolution"),
   { '<!-- yap:event {"type":"tool_outcome","outcome":"error"} -->' }
 )
-assert(errored and errored.text == "󰅙" and errored.hl == "YapBadgeError", vim.inspect(errored))
+assert(errored and errored.text == "" and errored.hl == "YapBadgeError", vim.inspect(errored))
 
 -- nerd_font = false swaps the mark for its plain two-letter fallback.
 yap.config.nerd_font = false

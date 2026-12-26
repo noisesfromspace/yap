@@ -86,7 +86,7 @@ assert(read_sign and read_sign.text == "󰗎" and read_sign.hl == "YapBadgeError
 local errored = region_by_name(p, "broken")
 assert(errored, "broken region missing")
 local error_sign = badge.sign(buf, errored.start, errored.finish)
-assert(error_sign and error_sign.text == "󰅙" and error_sign.hl == "YapBadgeError", vim.inspect(error_sign))
+assert(error_sign and error_sign.text == "" and error_sign.hl == "YapBadgeError", vim.inspect(error_sign))
 
 -- An edit's display diff counts added/removed lines as colored chunks
 -- (DiffAdd for additions, DiffDelete for removals).
@@ -141,10 +141,10 @@ local function exit_sign(code, name)
   local s = badge.sign(b, p.regions[1].start, p.regions[1].finish)
   return s and s.text or nil
 end
-assert(exit_sign(1, "one") == "󰅙", "exit 1: " .. tostring(exit_sign(1, "one")))
+assert(exit_sign(1, "one") == "", "exit 1: " .. tostring(exit_sign(1, "one")))
 assert(exit_sign(2, "two") == "󰀨", "exit 2: " .. tostring(exit_sign(2, "two")))
-assert(exit_sign(127, "nf") == "󰍉", "exit 127: " .. tostring(exit_sign(127, "nf")))
-assert(exit_sign(126, "ne") == "󰌾", "exit 126: " .. tostring(exit_sign(126, "ne")))
+assert(exit_sign(127, "nf") == "", "exit 127: " .. tostring(exit_sign(127, "nf")))
+assert(exit_sign(126, "ne") == "", "exit 126: " .. tostring(exit_sign(126, "ne")))
 assert(exit_sign(137, "kill") == "󰚌", "exit 137: " .. tostring(exit_sign(137, "kill")))
 assert(exit_sign(-1, "sig") == "󰚌", "exit -1: " .. tostring(exit_sign(-1, "sig")))
 

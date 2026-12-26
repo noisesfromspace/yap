@@ -79,7 +79,7 @@ vim.api.nvim_buf_set_lines(fork_buf, 0, -1, false, {
   "",
 })
 local fork_sign = badge.sign(fork_buf, 1, 3)
-assert(fork_sign and fork_sign.text == "󰓁" and fork_sign.hl == "YapBadgeComment", vim.inspect(fork_sign))
+assert(fork_sign and fork_sign.text == "" and fork_sign.hl == "YapBadgeComment", vim.inspect(fork_sign))
 
 -- A reopened session's resume marker also leaves the heading unbadged.
 local resume_buf = vim.api.nvim_create_buf(false, true)
@@ -161,9 +161,9 @@ fold.set_view_level(2)
 local cleared_sgn = badge.sign(note_buf, cleared_line, cleared_line)
 assert(cleared_sgn and cleared_sgn.text == "󰃢" and cleared_sgn.hl == "YapBadgeComment", vim.inspect(cleared_sgn))
 local stopped_sgn = badge.sign(note_buf, stopped_line, stopped_line)
-assert(stopped_sgn and stopped_sgn.text == "󰓛" and stopped_sgn.hl == "YapBadgeComment", vim.inspect(stopped_sgn))
+assert(stopped_sgn and stopped_sgn.text == "" and stopped_sgn.hl == "YapBadgeComment", vim.inspect(stopped_sgn))
 local forked_sgn = badge.sign(note_buf, forked_line, forked_line)
-assert(forked_sgn and forked_sgn.text == "󰓁" and forked_sgn.hl == "YapBadgeComment", vim.inspect(forked_sgn))
+assert(forked_sgn and forked_sgn.text == "" and forked_sgn.hl == "YapBadgeComment", vim.inspect(forked_sgn))
 
 -- A finished-turn reading is the last top-level note: it folds as its own
 -- region, labels its fold with the turn's cost, and badges the gutter with a
