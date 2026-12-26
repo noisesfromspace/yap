@@ -16,12 +16,15 @@ end
 --- Retain a child's identity and outcome, never its conversation or tool history.
 function M.remember(child, parent)
   local path = session.display_path(child)
+  local fm = frontmatter.parse(vim.api.nvim_buf_get_lines(child, 0, 200, false)) or {}
   remembered[child] = {
     parent = parent,
+    created_at = fm.created_at,
     label = vim.b[child].yap_agent or session.live_label(child, parent),
     path = path,
     project = vim.b[child].yap_project_cwd,
     status = picker.state(child),
+    activity_time = path and session.activity_time(fm, path),
   }
 end
 
@@ -54,6 +57,8 @@ function M.discover(buf)
         path = vim.fs.normalize(transcript),
         project = vim.b[buf].yap_project_cwd,
         status = "done",
+        created_at = fm.created_at,
+        activity_time = session.activity_time(fm, transcript),
       }
     end
   end
@@ -143,8 +148,8 @@ end
 
 --- Ordered nested nodes: {key, kind, buf?, depth, text, hl?, children}.
 --- Session nodes also expose status, earlier (closed settled children without
---- attention-needed descendants), and (roots only) auto_accept. Roots and
---- siblings sort by buffer ID, then saved path; current activities precede child sessions.
+--- attention-needed descendants), and (roots only) auto_accept.
+--- Roots retain buffer order; siblings sort newest-created first, then path.
 --- No windows, filesystem reads, timers, or finished tool history.
 function M.rows()
   local open, by_dir, parents, nodes, saved, by_path = {}, {}, {}, {}, {}, {}
@@ -208,6 +213,10 @@ function M.rows()
     end
   end
   local ids = vim.tbl_keys(nodes)
+  local function identity(id)
+    local meta = saved[id] or remembered[id] or {}
+    return (open[id] or meta).created_at or "", meta.path or (open[id] and session.display_path(id)) or tostring(id)
+  end
   table.sort(ids, function(a, b)
     if type(a) ~= type(b) then
       return type(a) == "number"
@@ -232,6 +241,7 @@ function M.rows()
       depth = depth,
       path = open[buf] and session.display_path(buf) or meta.path,
       status = status,
+      activity_time = meta and meta.activity_time,
       project = open[buf] and vim.b[buf].yap_project_cwd or (meta and meta.project),
       children = {},
     }
@@ -242,14 +252,26 @@ function M.rows()
     if open[buf] then
       details(node, parent)
     end
+    local child_ids = {}
     for _, child in ipairs(ids) do
       if parents[child] == buf then
-        local child_node, child_attention = build(child, depth + 1, owner)
-        needs_attention = needs_attention or child_attention
-        node.children[#node.children + 1] = child_node
-        if child_node.status == "approval" then
-          node.status = "approval"
-        end
+        child_ids[#child_ids + 1] = child
+      end
+    end
+    table.sort(child_ids, function(a, b)
+      local created_a, path_a = identity(a)
+      local created_b, path_b = identity(b)
+      if created_a ~= created_b then
+        return created_a > created_b
+      end
+      return path_a < path_b
+    end)
+    for _, child in ipairs(child_ids) do
+      local child_node, child_attention = build(child, depth + 1, owner)
+      needs_attention = needs_attention or child_attention
+      node.children[#node.children + 1] = child_node
+      if child_node.status == "approval" then
+        node.status = "approval"
       end
     end
     node.text = plain(label)
@@ -273,10 +295,7 @@ function M.rows()
       node.activity = (approval.tool or "tool") .. " approval" .. (node.activity ~= "" and "; " .. node.activity or "")
     end
     local settled = status == "done" or status == "stopped" or status == "waiting" or status == "idle"
-    node.earlier = parent ~= nil
-      and settled
-      and not needs_attention
-      and not open[buf]
+    node.earlier = parent ~= nil and settled and not needs_attention and not open[buf]
     return node, needs_attention
   end
   for _, buf in ipairs(ids) do

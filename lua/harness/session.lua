@@ -539,6 +539,10 @@ local function utc_epoch(s)
   return days * 86400 + h * 3600 + mi * 60 + se
 end
 
+function M.activity_time(fm, path)
+  return utc_epoch(fm and fm.updated_at) or utc_epoch(fm and fm.created_at) or vim.fn.getftime(path)
+end
+
 --- List saved sessions (scope "cwd"|"all": R-session-is-file). Items:
 --- { path, activity, text, model, previous?, icon? }.
 function M.list(scope)
@@ -594,7 +598,7 @@ function M.list(scope)
     local description = fm and fm.description or ""
     local item = {
       path = path,
-      activity = utc_epoch(fm and fm.updated_at) or utc_epoch(fm and fm.created_at) or vim.fn.getftime(path),
+      activity = M.activity_time(fm, path),
       text = M.label(path, description, entry.project),
       model = fm and fm.provider and fm.model and (fm.provider .. "/" .. fm.model) or nil,
       previous = fm and vim.tbl_count(fm.previous) > 1 and fm.previous or nil,
@@ -647,6 +651,8 @@ local function rel_age(epoch)
   end
   return util.since(diff) .. " ago"
 end
+
+M.relative_age = rel_age
 
 --- Pick a session; on_choice(path) is called with the selected file.
 function M.pick(opts, on_choice)

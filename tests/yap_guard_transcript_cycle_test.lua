@@ -1,0 +1,48 @@
+local th = dofile((vim.env.YAP_ROOT or vim.fn.getcwd()) .. "/tests/helpers.lua")
+local yap = th.boot({ plugin = true, model_groups = th.MOCK })
+local guard = require("harness.ui.guard")
+local fm = require("harness.model.frontmatter")
+local function create(name, parent)
+  local buf = yap.new({ provider = "mock", model = "m1", hidden = true })
+  fm.update(buf, { description = name })
+  if parent then
+    vim.b[buf].yap_subagent_parent = parent
+  end
+  return buf
+end
+local root = create("cycle-root")
+local child = create("cycle-child", root)
+local other = create("cycle-other")
+local editing = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_buf(editing, root)
+guard.toggle(root)
+local board = guard.buf(root)
+local board_win = vim.api.nvim_get_current_win()
+-- Show the next session elsewhere: cycling must still reuse our window.
+vim.api.nvim_set_current_win(editing)
+vim.cmd("vsplit")
+local elsewhere = vim.api.nvim_get_current_win()
+vim.api.nvim_win_set_buf(elsewhere, child)
+vim.api.nvim_set_current_win(editing)
+local count = #vim.api.nvim_tabpage_list_wins(0)
+local function key(k, expected)
+  local mapping = vim.fn.maparg(k, "n", false, true)
+  assert(mapping.buffer == 1 and type(mapping.callback) == "function", "missing transcript mapping")
+  mapping.callback()
+  assert(vim.api.nvim_get_current_win() == editing, "cycling changed window focus")
+  assert(vim.api.nvim_get_current_buf() == expected, "wrong next session")
+  assert(vim.api.nvim_win_get_buf(board_win) == board, "cycling replaced Board")
+  assert(#vim.api.nvim_tabpage_list_wins(0) == count, "cycling created windows")
+end
+key("]y", child)
+key("]y", other)
+key("]y", root)
+key("[y", other)
+-- A collapsed branch is skipped, exactly as displayed in Board.
+vim.api.nvim_set_current_win(board_win)
+vim.api.nvim_win_set_cursor(board_win, { 1, 0 })
+vim.fn.maparg("<Tab>", "n", false, true).callback()
+vim.api.nvim_set_current_win(editing)
+vim.api.nvim_win_set_buf(editing, root)
+key("]y", other)
+print("OK transcript Board cycling")

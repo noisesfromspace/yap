@@ -24,7 +24,7 @@ assert(th.lines(buf):find("Recent approvals · 25", 1, true), "history heading h
 assert(not th.lines(buf):find("/tmp/target-", 1, true), "history must default hidden")
 vim.api.nvim_win_set_cursor(win, { locate("Recent approvals · 25"), 0 })
 vim.api.nvim_feedkeys(vim.keycode("<Tab>"), "mtx", false)
-local target = "/tmp/target-10"
+local target = "/tmp/target-15"
 local line = locate(target)
 vim.api.nvim_win_call(win, function()
   vim.fn.winrestview({ lnum = line, col = 12, topline = line - 4 })

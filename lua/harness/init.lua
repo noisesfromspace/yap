@@ -609,15 +609,6 @@ function M.setup(opts)
     end
     return name, is_yap_shaped(buf)
   end
-  vim.api.nvim_create_autocmd("BufAdd", {
-    group = adopt_group,
-    callback = function(args)
-      -- :badd must not promote an already managed agent into workspace navigation.
-      if vim.b[args.buf].yap and require("harness.ui.picker").agent(nil, args.buf) then
-        vim.bo[args.buf].buflisted = false
-      end
-    end,
-  })
   vim.api.nvim_create_autocmd("BufReadPost", {
     group = adopt_group,
     callback = function(args)

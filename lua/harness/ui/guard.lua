@@ -188,6 +188,71 @@ local function board_owner(buf)
   return buf
 end
 
+function M.cycle_session(backwards)
+  local current = vim.api.nvim_get_current_buf()
+  local source = current
+  local targets, board, board_win = {}, nil, nil
+  for _, candidate in pairs(boards) do
+    local win = drawer.win_in_tab(candidate.buf)
+    if win then
+      board, board_win = candidate, win
+      break
+    end
+  end
+  if board then
+    M.touch()
+    for _, line in ipairs(board.session_lines) do
+      targets[#targets + 1] = { buf = board.rows[line].buf, line = line }
+    end
+  else
+    local function collect(nodes)
+      for _, node in ipairs(nodes) do
+        if node.kind == "session" then
+          if node.buf and vim.api.nvim_buf_is_loaded(node.buf) then
+            targets[#targets + 1] = { buf = node.buf }
+          end
+          collect(node.children)
+        end
+      end
+    end
+    collect(work.rows())
+  end
+  if #targets == 0 then
+    return
+  end
+  local from_board = board and source == board.buf
+  local cursor_line = from_board and vim.api.nvim_win_get_cursor(board_win)[1]
+  local index
+  if from_board then
+    local row = board.rows[cursor_line]
+    current = row and row.kind == "session" and row.buf
+  end
+  for i, target in ipairs(targets) do
+    if target.buf == current then
+      index = i
+      break
+    end
+  end
+  if from_board and not index then
+    for i, target in ipairs(targets) do
+      if target.line <= cursor_line then
+        index = i
+      end
+    end
+  end
+  local next_index = index and ((index - 1 + (backwards and -1 or 1)) % #targets + 1) or (backwards and #targets or 1)
+  local target = targets[next_index]
+  if from_board then
+    harness().reveal_call(paths.session_path(target.buf))
+  else
+    require("harness.session.buffers").switch_buf(target.buf)
+    require("harness.ui.winbar").apply(vim.api.nvim_get_current_win())
+  end
+  if board_win then
+    vim.api.nvim_win_set_cursor(board_win, { target.line, 0 })
+  end
+end
+
 function M.is_visible(tab)
   tab = tab or vim.api.nvim_get_current_tabpage()
   for _, board in pairs(boards) do
@@ -520,7 +585,7 @@ local function render(board)
     return text .. string.rep(" ", math.max(0, size - vim.fn.strdisplaywidth(text)))
   end
   board.approval_line = nil
-  board.approval_lines, board.root_lines, board.parents = {}, {}, {}
+  board.approval_lines, board.root_lines, board.session_lines, board.parents = {}, {}, {}, {}
   local function emit_node(node, parent_key, rail, last, archived)
     rail = rail or ""
     if node.kind == "earlier" then
@@ -596,7 +661,14 @@ local function render(board)
     else
       column(node.activity_text, activity_width)
     end
-    column(node.elapsed or "", time_width)
+    if archived then
+      local age = require("harness.session").relative_age(node.activity_time)
+      if age ~= "" then
+        summary[#summary + 1] = { text = "  " .. age, hl = HL.history }
+      end
+    else
+      column(node.elapsed or "", time_width)
+    end
     -- Keep alignment between populated columns, never pad the end of a row.
     while #summary > 0 do
       local last = summary[#summary]
@@ -607,6 +679,9 @@ local function render(board)
       table.remove(summary)
     end
     local line = emit_row(node, summary, {})
+    if node.buf and vim.api.nvim_buf_is_valid(node.buf) and vim.api.nvim_buf_is_loaded(node.buf) then
+      board.session_lines[#board.session_lines + 1] = line
+    end
     board.parents[node.key] = parent_key
     if node.depth == 0 then
       board.root_lines[#board.root_lines + 1] = line
@@ -849,9 +924,21 @@ local function install_keymaps(owner, board)
       vim.api.nvim_win_set_cursor(0, { target, 0 })
     end
   end
-  for key, backwards in pairs({ ["]a"] = false, ["[a"] = true, ["]r"] = false, ["[r"] = true }) do
+  for key, backwards in pairs({
+    ["]a"] = false,
+    ["[a"] = true,
+    ["]r"] = false,
+    ["[r"] = true,
+    ["]y"] = false,
+    ["[y"] = true,
+  }) do
     vim.keymap.set("n", key, function()
-      jump(key:sub(2) == "a" and board.approval_lines or board.root_lines, backwards)
+      if key:sub(2) == "y" then
+        M.cycle_session(backwards)
+        return
+      end
+      local targets = { a = board.approval_lines, r = board.root_lines }
+      jump(targets[key:sub(2)], backwards)
     end, { buf = buf, silent = true, desc = "yap: next board entry" })
   end
 
@@ -901,7 +988,17 @@ local function install_keymaps(owner, board)
   )
   vim.keymap.set("n", "r", act(approve_row), { buf = buf, silent = true, desc = "yap: approve board row" })
   vim.keymap.set("n", "d", act(deny_row), { buf = buf, silent = true, desc = "yap: deny board row" })
-  vim.keymap.set("n", "i", act(inspect_row), { buf = buf, silent = true, desc = "yap: inspect board row" })
+  vim.keymap.set(
+    "n",
+    "i",
+    act(function(row)
+      if row.path then
+        board.saved_view = vim.fn.winsaveview()
+        harness().reveal_call(row.path, row.call, "current")
+      end
+    end),
+    { buf = buf, silent = true, desc = "yap: replace board with transcript" }
+  )
   vim.keymap.set(
     "n",
     "<CR>",
@@ -981,6 +1078,36 @@ function M.request_refresh()
   end)
 end
 
+local function restore_view(win, saved)
+  local count = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
+  local height = vim.api.nvim_win_get_height(win)
+  local top = math.min(saved.topline, count)
+  local function remaining(line)
+    return vim.api.nvim_win_text_height(win, { start_row = line - 1, end_row = count - 1 }).all
+  end
+  local fits = remaining(1) <= height
+  if fits then
+    top = 1
+  elseif remaining(top) < height then
+    local low, high = 1, top
+    while low < high do
+      local mid = math.ceil((low + high) / 2)
+      if remaining(mid) >= height then
+        low = mid
+      else
+        high = mid - 1
+      end
+    end
+    top = low
+  end
+  if top ~= saved.topline or fits then
+    saved.topline, saved.topfill, saved.skipcol = top, 0, 0
+  end
+  vim.api.nvim_win_call(win, function()
+    vim.fn.winrestview(saved)
+  end)
+end
+
 --- Toggle Board from a session or any editing buffer.
 function M.toggle(buf)
   local tab = vim.api.nvim_get_current_tabpage()
@@ -1036,11 +1163,10 @@ function M.toggle(buf)
   vim.api.nvim_set_option_value("signcolumn", "no", { win = win, scope = "local" })
   sync_timer()
   if board.saved_view then
-    vim.api.nvim_win_call(win, function()
-      vim.fn.winrestview(board.saved_view)
-    end)
+    restore_view(win, vim.deepcopy(board.saved_view))
   else
     vim.api.nvim_win_set_cursor(win, { board.approval_line or board.root_lines[1] or 1, 0 })
+    restore_view(win, vim.api.nvim_win_call(win, vim.fn.winsaveview))
   end
 end
 
@@ -1101,9 +1227,11 @@ function M.touch()
           end
           saved.topline = math.max(1, saved.topline + line - saved.lnum)
           saved.lnum, saved.col = line, col
-          vim.api.nvim_win_call(win, function()
-            vim.fn.winrestview(saved)
-          end)
+          restore_view(win, saved)
+        end
+      else
+        for _, win in ipairs(wins) do
+          restore_view(win, selected[win].view)
         end
       end
     end

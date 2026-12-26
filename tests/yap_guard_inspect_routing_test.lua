@@ -46,7 +46,7 @@ local function inspect()
   for i, line in ipairs(vim.api.nvim_buf_get_lines(board, 0, -1, false)) do
     if line:find("$ echo test", 1, true) then
       vim.api.nvim_win_set_cursor(board_win, { i, 0 })
-      vim.api.nvim_feedkeys("i", "mtx", false)
+      vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mtx", false)
       return
     end
   end
@@ -129,5 +129,16 @@ assert(
   "disk transcript loaded before focusing destination"
 )
 assert(vim.api.nvim_win_get_buf(board_win) == board, "disk load replaced Guard")
+-- i deliberately replaces Board rather than choosing an editing destination.
+vim.api.nvim_set_current_win(board_win)
+local count = #vim.api.nvim_tabpage_list_wins(0)
+local key = vim.fn.maparg("i", "n", false, true)
+assert(type(key.callback) == "function", "missing local inspect replacement")
+key.callback()
+assert(vim.api.nvim_get_current_win() == board_win, "i moved to another window")
+assert(vim.api.nvim_win_get_buf(board_win) == transcript, "i did not replace Board")
+assert(vim.api.nvim_win_get_cursor(board_win)[1] == 7, "i did not reveal the pending call")
+assert(#vim.api.nvim_tabpage_list_wins(0) == count, "i created a split")
+assert(not guard.is_visible(), "Board still visible after replacement")
 state.running[transcript] = nil
 print("OK Guard inspect routing")

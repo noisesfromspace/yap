@@ -188,7 +188,7 @@ function M.reveal_call(path, call, split)
   local owner = vim.b[source].yap_owner
   local target
   if owner and guard.buf(owner) == source then
-    target = inspection_window()
+    target = split == "current" and vim.api.nvim_get_current_win() or inspection_window()
     vim.api.nvim_set_current_win(target)
   end
   if split == "vsplit" or split == "split" then

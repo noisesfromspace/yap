@@ -134,6 +134,7 @@ check_group(true)
 assert(row("old") and row("selected"), "Tab did not reveal saved children")
 for _, label in ipairs({ "old", "selected" }) do
   local line, text = row(label)
+  assert(text:match("%d+[smhd].* ago$"), "earlier child lacks last-activity age")
   assert(not text:find("├─", 1, true) and not text:find("└─", 1, true), "archived entry has an extra branch")
   local marks = vim.api.nvim_buf_get_extmarks(
     board,

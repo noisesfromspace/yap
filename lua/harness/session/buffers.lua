@@ -86,6 +86,7 @@ vim.api.nvim_create_autocmd("BufWinEnter", {
   callback = function(ev)
     for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
       if vim.b[ev.buf].yap then
+        vim.bo[ev.buf].buflisted = true
         style_window(win)
       else
         unstyle_window(win)
@@ -146,8 +147,7 @@ local function setup_buffer(buf)
 
   vim.bo[buf].filetype = "markdown"
   vim.bo[buf].bufhidden = "hide"
-  -- Keep agents in the session tree, not the ordinary workspace list.
-  vim.bo[buf].buflisted = not picker.agent(nil, buf)
+  vim.bo[buf].buflisted = not picker.agent(nil, buf) or #vim.fn.win_findbuf(buf) > 0
   vim.b[buf].minidiff_disable = true
 
   -- BufWinEnter fired before this buffer was flagged as a session, so style
@@ -177,6 +177,11 @@ local function setup_buffer(buf)
       return
     end
     vim.keymap.set(mode, lhs, rhs, { buf = buf, silent = true, desc = desc })
+  end
+  for key, backwards in pairs({ ["]y"] = false, ["[y"] = true }) do
+    map("n", key, function()
+      require("harness.ui.guard").cycle_session(backwards)
+    end, "yap: switch to next/previous Board session")
   end
   map("n", keys.send, harness().send, "yap: send")
   map("i", keys.send, function()
